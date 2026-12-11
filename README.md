@@ -49,6 +49,7 @@ nacho-stack/
 
 ## Development rhythm
 
+- **Floor: 5 commits/day** — keeps the contribution graph green. Active days routinely hit 20+; 5 is the minimum, not the target.
 - Small, atomic commits: one script edit / doc update / benchmark note / daily log per commit.
 - Minimum viable commit on slow days: a `logs/daily/YYYY-MM-DD.md` entry (2 minutes with the template).
 - Each daily log captures: what changed, what broke, next verification step.
