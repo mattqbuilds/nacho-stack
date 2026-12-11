@@ -1,0 +1,327 @@
+import { useEffect, useRef } from "react";
+import uPlot from "uplot";
+import "uplot/dist/uPlot.min.css";
+import { useStore } from "../store";
+import type { Freshness } from "../types";
+
+/* ---------- shared bits ---------- */
+
+const FRESH_COLOR: Record<Freshness, string> = {
+  MEASURED: "#00ff9f",
+  DERIVED: "#00e5ff",
+  ESTIMATED: "#ffb300",
+  HISTORICAL: "#8a7fa8",
+  STALE: "#ffb300",
+  UNAVAILABLE: "#ff2957",
+  MOCK: "#b44dff",
+};
+
+export function FreshTag({ f, ts }: { f: Freshness; ts?: number }) {
+  const age = ts ? Math.round((Date.now() - ts) / 1000) : null;
+  return (
+    <span className="num inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: FRESH_COLOR[f], textShadow: `0 0 8px ${FRESH_COLOR[f]}99` }}>
+      <span className="glow-dot inline-block h-1.5 w-1.5 rounded-full" style={{ background: FRESH_COLOR[f] }} />
+      {f}
+      {age !== null && age > 60 ? ` · ${Math.floor(age / 60)}m ago` : ""}
+    </span>
+  );
+}
+
+export function Panel({
+  title,
+  fresh,
+  ts,
+  children,
+  className = "",
+}: {
+  title: string;
+  fresh: Freshness;
+  ts?: number;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={`hud-panel flex flex-col gap-2 p-3 ${className}`}>
+      <header className="flex items-center justify-between">
+        <h2 className="panel-title">{title}</h2>
+        <FreshTag f={fresh} ts={ts} />
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function Stat({ label, value, unit, warn }: { label: string; value: string | number; unit?: string; warn?: boolean }) {
+  return (
+    <div className="flex flex-col">
+      <span className="text-[11px] uppercase tracking-[0.14em] text-t2">{label}</span>
+      <span
+        className={`num text-[17px] font-bold ${warn ? "text-warn" : "text-t0"}`}
+        style={{ textShadow: warn ? "0 0 12px rgba(255,179,0,0.7)" : "0 0 12px rgba(0,229,255,0.55)" }}
+      >
+        {value}
+        {unit && <span className="ml-1 text-[11px] font-normal text-t2">{unit}</span>}
+      </span>
+    </div>
+  );
+}
+
+/* ---------- uPlot mini chart ---------- */
+
+function MiniChart({ data, color, height = 56 }: { data: number[]; color: string; height?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const chart = useRef<uPlot | null>(null);
+
+  useEffect(() => {
+    if (!ref.current) return;
+    chart.current = new uPlot(
+      {
+        width: ref.current.clientWidth || 300,
+        height,
+        // uPlot's default build treats the x axis as TIME (FEAT_TIME=true),
+        // which formatted our sample indices as epoch dates ("12/31/69 5:00pm").
+        // Force plain numeric distribution AND hide the x axis — sparklines only
+        // need the trend line. Y-axis labels stay; their stroke is readable gray
+        // (uPlot's #000 default is invisible on the noir background).
+        scales: { x: { time: false } },
+        axes: [{ show: false }, { stroke: "#9db1cf", grid: { stroke: "#24314d" } }],
+        series: [{}, { stroke: color, width: 2.5, fill: color + "33" }],
+        legend: { show: false },
+        cursor: { sync: { key: "rocky" }, show: false },
+      },
+      [data.map((_, i) => i), data],
+      ref.current,
+    );
+    const ro = new ResizeObserver(() => {
+      if (ref.current && chart.current) chart.current.setSize({ width: ref.current.clientWidth, height });
+    });
+    ro.observe(ref.current);
+    return () => { ro.disconnect(); chart.current?.destroy(); chart.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    chart.current?.setData([data.map((_, i) => i), data]);
+  }, [data]);
+
+  return <div ref={ref} style={{ height, filter: `drop-shadow(0 0 6px ${color}66)` }} />;
+}
+
+/* ---------- LLM panel ---------- */
+
+export function LLMPanel() {
+  const llm = useStore((s) => s.llm);
+  const pct = ((llm.contextUsed / llm.contextMax) * 100).toFixed(1);
+  return (
+    <Panel title="LLM Telemetry" fresh="MOCK" ts={llm.ts}>
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label="Gen" value={llm.genTokS.toFixed(1)} unit="tok/s" />
+        <Stat label="Prefill" value={llm.prefillTokS.toFixed(0)} unit="tok/s" />
+        <Stat label="TTFT" value={llm.ttft ? llm.ttft.toFixed(2) : "—"} unit="s" />
+        <Stat label="Prompt" value={llm.promptTokens || "—"} unit="tok" />
+        <Stat label="Queue" value={llm.queue} warn={llm.queue > 0} />
+        <Stat label="Errors" value={llm.errors} warn={llm.errors > 0} />
+      </div>
+      <div>
+        <div className="mb-1 flex justify-between text-[11px] text-t2">
+          <span>Context {llm.contextUsed.toLocaleString()} / {llm.contextMax.toLocaleString()} ({pct}%)</span>
+          <span>KV {llm.kvUsedPct.toFixed(0)}%</span>
+        </div>
+        <div className="h-1.5 overflow-hidden rounded bg-bg3">
+          <div className="bar-fill h-full bg-cyan text-cyan transition-all" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+      <MiniChart data={llm.tokHist} color="#00e5ff" />
+      <div className="text-[11px] text-t2">
+        {llm.model} · {llm.runtime} · MTP accept {llm.mtpAcceptPct || "—"}%
+      </div>
+    </Panel>
+  );
+}
+
+/* ---------- Hardware panel ---------- */
+
+export function HardwarePanel() {
+  const gpus = useStore((s) => s.gpus);
+  const cpu = useStore((s) => s.cpu);
+  return (
+    <Panel title="Hardware" fresh="MOCK" ts={gpus[0]?.ts}>
+      {gpus.map((g) => (
+        <div key={g.name} className="rounded border border-line bg-bg2 p-2">
+          <div className="mb-1 flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-t1">{g.name}</span>
+            {g.throttle && <span className="text-[11px] text-crit">{g.throttle}</span>}
+          </div>
+          <div className="grid grid-cols-4 gap-2">
+            <Stat label="VRAM" value={`${g.vramUsedGb.toFixed(1)}/${g.vramTotalGb}`} unit="GB" />
+            <Stat label="Util" value={g.util.toFixed(0)} unit="%" />
+            <Stat label="Temp" value={g.temp} unit="°C" warn={g.temp > 75} />
+            <Stat label="Power" value={g.power} unit="W" />
+          </div>
+          <MiniChart data={g.utilHist} color="#00ff9f" height={36} />
+        </div>
+      ))}
+      <div className="grid grid-cols-3 gap-2 text-[11px] text-t1">
+        <span>CPU {cpu.pct}%</span>
+        <span>RAM {cpu.ramUsedGb.toFixed(1)}/{cpu.ramTotalGb} GB</span>
+        <span className="text-crit">Per-proc VRAM: UNAVAILABLE</span>
+      </div>
+    </Panel>
+  );
+}
+
+/* ---------- Mission panel ---------- */
+
+export function MissionPanel() {
+  const m = useStore((s) => s.mission);
+  const progress = Math.round((m.verified / m.total) * 100);
+  return (
+    <Panel title="Mission Control" fresh="MOCK">
+      <div className="text-[12px] font-semibold text-t0">{m.title}</div>
+      <div className="text-[11px] text-t1">{m.objective}</div>
+      <div className="flex items-center gap-2">
+        <div className="h-1.5 flex-1 overflow-hidden rounded bg-bg3">
+          <div className="bar-fill h-full bg-ok text-ok transition-all" style={{ width: `${progress}%` }} />
+        </div>
+        <span className="num text-[11px] text-ok">{progress}%</span>
+      </div>
+      <div className="grid grid-cols-2 gap-1 text-[11px]">
+        <span className="text-t2">Stage</span><span className="text-t1">{m.stage}</span>
+        <span className="text-t2">Action</span><span className="text-t1">{m.action}</span>
+        <span className="text-t2">Next</span><span className="text-t1">{m.next}</span>
+        <span className="text-t2">Blocked</span><span className={m.blocked ? "text-crit" : "text-ok"}>{m.blocked ?? "none"}</span>
+      </div>
+      <ol className="flex flex-col gap-1">
+        {m.steps.map((s, i) => (
+          <li key={i} className="flex items-start gap-2 text-[11px]">
+            <span className={
+              s.status === "complete" ? "text-ok" : s.status === "active" ? "text-cyan pulse-soft" : "text-t2"
+            }>
+              {s.status === "complete" ? "●" : s.status === "active" ? "◉" : "○"}
+            </span>
+            <span className={s.status === "waiting" ? "text-t2" : "text-t1"}>
+              {s.label} — {s.detail}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Panel>
+  );
+}
+
+/* ---------- Voice panel ---------- */
+
+export function VoicePanel() {
+  const v = useStore((s) => s.voice);
+  const ampHist = useStore((s) => s.ampHist);
+  return (
+    <Panel title="Voice Ops" fresh="MOCK" ts={v.ts} className="hud-panel--magenta">
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label="TTFA" value={v.ttfa ? v.ttfa.toFixed(1) : "—"} unit="s" />
+        <Stat label="Synth" value={v.synthMs ? (v.synthMs / 1000).toFixed(1) : "—"} unit="s" />
+        <Stat label="RTF" value={v.rtf || "—"} />
+        <Stat label="Audio" value={v.audioS ? v.audioS.toFixed(0) : "—"} unit="s" />
+        <Stat label="Queue" value={v.chunkQueue} />
+        <Stat label="GPU" value={v.gpuAllocPct ? v.gpuAllocPct.toFixed(0) : "—"} unit="%" />
+      </div>
+      <div className="text-[11px] text-t1">
+        {v.ttsEngine} · playback: <span className={v.playback === "playing" ? "text-ok" : "text-t2"}>{v.playback}</span>
+      </div>
+      <div className="flex h-8 items-end gap-px">
+        {ampHist.map((a, i) => (
+          <div key={i} className="flex-1 rounded-sm bg-cyan/70 shadow-[0_0_5px_rgba(0,229,255,0.35)]" style={{ height: `${Math.max(2, a * 100)}%` }} />
+        ))}
+      </div>
+      <div className="text-[11px] text-crit">Mic state: UNAVAILABLE — no probe in Phase 1</div>
+    </Panel>
+  );
+}
+
+/* ---------- Vision panel ---------- */
+
+export function VisionPanel() {
+  const v = useStore((s) => s.vision);
+  const staleMin = v.lastCaptureTs ? Math.round((Date.now() - v.lastCaptureTs) / 60000) : null;
+  return (
+    <Panel title="Vision Ops" fresh={v.stale ? "STALE" : "MOCK"} ts={v.ts}>
+      <div className="flex h-20 items-center justify-center rounded border border-dashed border-line bg-bg2 text-[11px] text-t2">
+        No screenshot in Phase 1 mock
+      </div>
+      <div className="grid grid-cols-2 gap-1 text-[11px]">
+        <span className="text-t2">Service</span><span className="text-t1">{v.service}</span>
+        <span className="text-t2">Capture</span><span className="text-t1">{v.captureMs} ms</span>
+        <span className="text-t2">Inference</span><span className="text-t1">{(v.inferMs! / 1000).toFixed(1)} s</span>
+        <span className="text-t2">Watching</span><span className={v.watching ? "text-ok" : "text-t2"}>{v.watching ? "yes" : "no"}</span>
+      </div>
+      {v.stale && staleMin !== null && (
+        <div className="rounded border border-warn/40 bg-warn/10 px-2 py-1 text-[11px] text-warn">
+          ⚠ Observation stale — {staleMin} min old
+        </div>
+      )}
+      {v.observation && <div className="text-[11px] text-t1">“{v.observation}”</div>}
+    </Panel>
+  );
+}
+
+/* ---------- Activity stream ---------- */
+
+export function ActivityStream() {
+  const events = useStore((s) => s.events);
+  return (
+    <Panel title="Activity · Tool Ops" fresh="MOCK" className="min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+        {events.length === 0 && <div className="text-[11px] text-t2">NO DATA — waiting for first tool event</div>}
+        {events.map((e) => (
+          <div key={e.id} className="rounded border border-line bg-bg2 px-2 py-1.5 text-[11px] transition-colors hover:border-cyan/30">
+            <div className="flex items-center justify-between">
+              <span className="num font-semibold text-cyan">{e.tool}</span>
+              <span className="num text-t2">
+                {new Date(e.ts).toLocaleTimeString()} · {e.durationMs} ms
+              </span>
+            </div>
+            <div className="text-t1">{e.operation}</div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-t2">{e.result}</span>
+              <span className={e.verification === "pass" ? "text-ok" : e.verification === "fail" ? "text-crit" : "text-warn"}>
+                {e.verification}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+/* ---------- Approvals ---------- */
+
+export function ApprovalsPanel() {
+  const approvals = useStore((s) => s.approvals);
+  const decide = useStore((s) => s.decide);
+  const pending = approvals.filter((a) => a.status === "pending");
+  return (
+    <Panel title={`Approvals (${pending.length} pending)`} fresh="MOCK" className="hud-panel--magenta">
+      {pending.length === 0 && <div className="text-[11px] text-t2">No pending approvals</div>}
+      {pending.map((a) => (
+        <div key={a.id} className={`rounded border p-2 ${a.risk === "high" ? "border-crit/50 bg-crit/5 crit-shimmer" : "border-line bg-bg2"}`}>
+          <div className="flex items-center justify-between">
+            <span className="num text-[11px] font-semibold text-t0">{a.action}</span>
+            <span className={`text-[11px] ${a.risk === "high" ? "text-crit" : "text-t2"}`}>{a.risk} risk</span>
+          </div>
+          <div className="text-[11px] text-t1">{a.params}</div>
+          <div className="text-[11px] text-t2">{a.detail}</div>
+          <div className="mt-1.5 flex gap-2">
+            <button onClick={() => decide(a.id, "approved")}
+              className="btn-ghost rounded px-2 py-0.5 text-[11px]">
+              Approve
+            </button>
+            <button onClick={() => decide(a.id, "rejected")}
+              className="btn-danger rounded px-2 py-0.5 text-[11px]">
+              Reject
+            </button>
+          </div>
+        </div>
+      ))}
+    </Panel>
+  );
+}
