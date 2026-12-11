@@ -1,0 +1,5 @@
+label,rep,image,question,expected,answer,pass,error,secs
+atomicchat-ad-iq2m,1,three_red_circles.png,How many red circles are in this image? Reply with only the number.,3,3,1,,17.43
+atomicchat-ad-iq2m,1,blue_square.png,What color is the large shape in the middle of this image? Reply with only the color name.,blue,Blue,1,,17.81
+atomicchat-ad-iq2m,1,five_yellow_stars.png,How many yellow stars are in this image? Reply with only the number.,5,5,1,,19.1
+atomicchat-ad-iq2m,1,two_green_triangles.png,How many green triangles are in this image? Reply with only the number.,2,2,1,,16.69

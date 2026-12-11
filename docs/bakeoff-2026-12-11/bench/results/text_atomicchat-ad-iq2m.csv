@@ -1,0 +1,9 @@
+label,rep,task,expected,answer,pass,error,secs
+atomicchat-ad-iq2m,1,math_mult,391,391,1,,9.24
+atomicchat-ad-iq2m,1,capital_france,paris,Paris,1,,6.83
+atomicchat-ad-iq2m,1,syllogism,yes,yes,1,,10.94
+atomicchat-ad-iq2m,1,exact_word,banana,BANANA,1,,6.31
+atomicchat-ad-iq2m,1,letter_count,6,6,1,,12.23
+atomicchat-ad-iq2m,1,apple_reasoning,6,6,1,,8.13
+atomicchat-ad-iq2m,1,python_builtin,int,int,1,,17.72
+atomicchat-ad-iq2m,1,capital_japan,tokyo,Tokyo,1,,7.3

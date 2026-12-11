@@ -1,0 +1,12 @@
+{
+ "label": "atomicchat-ad-iq2m",
+ "model": "?",
+ "base_url": "http://127.0.0.1:8091",
+ "started_local": "2026-12-11T05:34:35-07:00",
+ "reps": 1,
+ "total": 8,
+ "passed": 8,
+ "pass_pct": 100.0,
+ "median_secs": 9.24,
+ "csv": "C:\\models\\bakeoff\\bench\\results\\text_atomicchat-ad-iq2m.csv"
+}

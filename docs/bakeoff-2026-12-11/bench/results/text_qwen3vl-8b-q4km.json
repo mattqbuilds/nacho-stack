@@ -1,0 +1,12 @@
+{
+ "label": "qwen3vl-8b-q4km",
+ "model": "?",
+ "base_url": "http://127.0.0.1:8092",
+ "started_local": "2026-12-11T05:37:46-07:00",
+ "reps": 1,
+ "total": 8,
+ "passed": 8,
+ "pass_pct": 100.0,
+ "median_secs": 0.89,
+ "csv": "C:\\models\\bakeoff\\bench\\results\\text_qwen3vl-8b-q4km.csv"
+}

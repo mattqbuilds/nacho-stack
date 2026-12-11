@@ -1,0 +1,9 @@
+label,rep,task,expected,answer,pass,error,secs
+qwen3vl-8b-q4km,1,math_mult,391,391,1,,1.15
+qwen3vl-8b-q4km,1,capital_france,paris,Paris,1,,0.66
+qwen3vl-8b-q4km,1,syllogism,yes,yes,1,,1.16
+qwen3vl-8b-q4km,1,exact_word,banana,BANANA,1,,0.89
+qwen3vl-8b-q4km,1,letter_count,6,6,1,,0.76
+qwen3vl-8b-q4km,1,apple_reasoning,6,6,1,,1.21
+qwen3vl-8b-q4km,1,python_builtin,int,int,1,,0.85
+qwen3vl-8b-q4km,1,capital_japan,tokyo,Tokyo,1,,0.76

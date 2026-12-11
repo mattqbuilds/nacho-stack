@@ -1,0 +1,5 @@
+label,rep,image,question,expected,answer,pass,error,secs
+qwen4-prod-baseline,1,three_red_circles.png,How many red circles are in this image? Reply with only the number.,3,3,1,,1.28
+qwen4-prod-baseline,1,blue_square.png,What color is the large shape in the middle of this image? Reply with only the color name.,blue,Blue,1,,1.39
+qwen4-prod-baseline,1,five_yellow_stars.png,How many yellow stars are in this image? Reply with only the number.,5,5,1,,1.69
+qwen4-prod-baseline,1,two_green_triangles.png,How many green triangles are in this image? Reply with only the number.,2,2,1,,1.29

@@ -1,0 +1,12 @@
+{
+ "label": "qwen4-prod-baseline",
+ "model": "qwen4-35b-a3b-ud-iq4_xs",
+ "base_url": "http://127.0.0.1:8080",
+ "started_local": "2026-12-11T05:31:08-07:00",
+ "reps": 1,
+ "total": 4,
+ "passed": 4,
+ "pass_pct": 100.0,
+ "median_secs": 1.39,
+ "csv": "C:\\models\\bakeoff\\bench\\results\\vision_qwen4-prod-baseline.csv"
+}
