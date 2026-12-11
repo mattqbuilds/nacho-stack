@@ -1,0 +1,48 @@
+# Model weights & large binaries
+*.gguf
+*.onnx
+*.safetensors
+*.pt
+*.ckpt
+*.pth
+*.bin
+*.7z
+*.zip
+*.tar.gz
+
+# Audio test files
+*.wav
+*.mp3
+*.flac
+*.ogg
+
+# Virtual environments & caches
+.venv/
+venv/
+*-env/
+__pycache__/
+*.pyc
+
+# Secrets & credentials (never commit)
+.env
+.env.*
+*.pem
+*.key
+secrets*
+credentials*
+*token*
+auth.json
+
+# Runtime logs & local state (daily notes under logs/daily/ ARE tracked)
+*.log
+*.tmp
+logs/*
+!logs/daily/
+logs/daily/*
+!logs/daily/TEMPLATE.md
+!logs/daily/*.md
+
+# Local machine dumps
+*.state.json
+health_watch_state.json
+bug_scan_state.json
