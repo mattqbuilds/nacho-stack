@@ -268,25 +268,29 @@ function RockySphere() {
     u.uTime.value = t;
     u.uAmp.value = amp;
 
-    // Render instrumentation (see src/rocky-globals.d.ts).
-    const dbg = window.__ROCKY_RENDER__;
-    if (dbg) {
-      dbg.frames++;
-      dbg.morph = m;
-      // Read back through the LIVE material uniforms (matRef), not the memoized
-      // seed — R3F clones the uniforms prop, so the seed never receives updates.
-      dbg.amplitude = (matRef.current?.uniforms ?? uniforms).uAmp.value;
-      dbg.faceDataLoaded = Boolean(pts.geometry.attributes.aFacePos);
-      dbg.calls = state.gl.info.render.calls;
-      dbg.points = state.gl.info.render.points;
-      // Material/uniform binding introspection (dev diagnosis).
-      const mat: any = matRef.current;
-      (dbg as any).matUMorph = mat?.uniforms?.uMorph?.value ?? null;
-      (dbg as any).matUniformsIsMemo = mat ? mat.uniforms === uniforms : null;
-      (dbg as any).matUMorphIsMemo = mat ? mat.uniforms?.uMorph === uniforms.uMorph : null;
-      (dbg as any).matUniformsKeys = mat ? Object.keys(mat.uniforms ?? {}).join(",") : null;
-      (dbg as any).matHasProgram = mat ? Boolean(mat.program) : null;
-      if (dbg.frames >= 30) window.__ROCKY_RENDER_READY__ = true;
+    // Render instrumentation (see src/rocky-globals.d.ts). Explicitly dev-only:
+    // the write side is gated at init and this read block is gated too, so the
+    // production bundle contains no diagnostic surface at all.
+    if (import.meta.env.DEV) {
+      const dbg = window.__ROCKY_RENDER__;
+      if (dbg) {
+        dbg.frames++;
+        dbg.morph = m;
+        // Read back through the LIVE material uniforms (matRef), not the memoized
+        // seed — R3F clones the uniforms prop, so the seed never receives updates.
+        dbg.amplitude = (matRef.current?.uniforms ?? uniforms).uAmp.value;
+        dbg.faceDataLoaded = Boolean(pts.geometry.attributes.aFacePos);
+        dbg.calls = state.gl.info.render.calls;
+        dbg.points = state.gl.info.render.points;
+        // Material/uniform binding introspection (dev diagnosis).
+        const mat: any = matRef.current;
+        (dbg as any).matUMorph = mat?.uniforms?.uMorph?.value ?? null;
+        (dbg as any).matUniformsIsMemo = mat ? mat.uniforms === uniforms : null;
+        (dbg as any).matUMorphIsMemo = mat ? mat.uniforms?.uMorph === uniforms.uMorph : null;
+        (dbg as any).matUniformsKeys = mat ? Object.keys(mat.uniforms ?? {}).join(",") : null;
+        (dbg as any).matHasProgram = mat ? Boolean(mat.program) : null;
+        if (dbg.frames >= 30) window.__ROCKY_RENDER_READY__ = true;
+      }
     }
 
     // State-driven motion — the spin freezes out as the face forms.

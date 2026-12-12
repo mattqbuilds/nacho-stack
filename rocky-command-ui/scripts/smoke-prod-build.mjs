@@ -10,12 +10,17 @@ const browser = await chromium.launch({
   channel,
   args: ["--enable-webgl", "--use-gl=angle", "--use-angle=d3d11"],
 });
-const page = await browser.newPage({ viewport: { width: 1180, height: 675 } });
+const context = await browser.newContext({ viewport: { width: 1180, height: 675 } });
+const page = await context.newPage();
 const errors = [];
 const notFound = [];
+const badResponses = [];
 page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
 page.on("pageerror", (e) => errors.push(String(e)));
-page.on("response", (r) => { if (r.status() === 404) notFound.push(r.url()); });
+context.on("response", (r) => {
+  if (r.status() >= 400) badResponses.push(`${r.status()} ${r.url()}`);
+  if (r.status() === 404) notFound.push(r.url());
+});
 
 // Debug params must be IGNORED in production — face must NOT snap on.
 await page.goto(URL + "?morph=1&face=1&amp=1.0", { waitUntil: "networkidle" });
@@ -37,7 +42,7 @@ const result = await page.evaluate(() => {
   };
 });
 
-console.log(JSON.stringify({ url: URL, errors, notFound, ...result }, null, 1));
+console.log(JSON.stringify({ url: URL, errors, notFound, badResponses, ...result }, null, 1));
 await page.screenshot({ path: "artifacts/prod-smoke.png" });
 await browser.close();
 const pass =
