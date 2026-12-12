@@ -3,7 +3,7 @@
 
 Samples the luminous particles of the reference face image and emits one
 target point per RockySphere cloud particle (COUNT must match
-N_RIM + N_INTERIOR + N_PATCH in SphereStage.tsx = 4400), plus a per-point
+N_RIM + N_INTERIOR + N_PATCH in SphereStage.tsx = 30000), plus a per-point
 jaw weight (0 above the upper lip -> 1 at the chin) used by the talk
 animation, and a per-point morph delay for the staggered swarm effect.
 
@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 IMG = HERE / "rocky-head.png"
 OUT = HERE.parent / "src" / "faceData.ts"
 
-COUNT = 4400          # must match the sphere cloud particle count
+COUNT = 30000         # must match the sphere cloud particle count (N_RIM+N_INTERIOR+N_PATCH)
 WORLD_H = 2.85        # world units mapped to the full image height
 FACE_CX = 400.0       # face center x (px)
 MOUTH_Y = 320.0       # mouth line y (px)
@@ -41,16 +41,16 @@ def candidates(th_lum: float, th_hp: float):
     return xs, ys, lum[ys, xs]
 
 
-xs, ys, ls = candidates(95, 12)
+xs, ys, ls = candidates(80, 8)   # (80,8) keeps the faint ear/mouth/contour dots
 if len(xs) < COUNT:
-    xs, ys, ls = candidates(70, 8)
+    xs, ys, ls = candidates(70, 6)
 print(f"image {W}x{H}, candidate pool: {len(xs)}")
 assert len(xs) >= 64, "image has too few bright particles to sample"
 
-# Weighted sample (bias toward the brightest dots); replace if pool is small.
-w = np.clip(ls - 60.0, 1.0, None)
-p = w / w.sum()
-idx = rng.choice(len(xs), size=COUNT, replace=len(xs) < COUNT, p=p)
+# Uniform coverage sample: every real dot is equally likely, so faint features
+# (ears, mouth line, jaw contour) are represented instead of being starved by a
+# brightness bias. Replace only if the pool is smaller than COUNT.
+idx = rng.choice(len(xs), size=COUNT, replace=len(xs) < COUNT)
 xs, ys, ls = xs[idx], ys[idx], ls[idx]
 
 # World mapping: image centered on the origin, y flipped, face upright.

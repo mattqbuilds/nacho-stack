@@ -1,5 +1,6 @@
 import { Canvas, useFrame } from "@react-three/fiber";
-import { EffectComposer, Bloom } from "@react-three/postprocessing";
+import { EffectComposer, Bloom, ToneMapping } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useStore } from "../store";
@@ -42,9 +43,9 @@ function gauss(rnd: () => number) {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-const N_RIM = 2600;
-const N_INTERIOR = 1300;
-const N_PATCH = 500;
+const N_RIM = 17700;
+const N_INTERIOR = 8900;
+const N_PATCH = 3400;
 const COUNT = N_RIM + N_INTERIOR + N_PATCH;
 
 if (FACE_COUNT !== COUNT) {
@@ -166,9 +167,14 @@ const VERT = /* glsl */ `
 
     vec3 pos = mix(position, faceP, m);
     vBright = mix(aBright, aFaceBright, m);
-    vTint = mix(uColor, aFaceColor, m);
+    // Match the reference's cool cyan palette: the sampled source colors are a
+    // desaturated blue-white, which additive blending renders as neutral white.
+    // Saturate them and push the hue toward blue so dense cores read cyan.
+    float fl = dot(aFaceColor, vec3(0.299, 0.587, 0.114));
+    vec3 graded = mix(vec3(fl), aFaceColor, 1.6) * vec3(0.68, 0.92, 1.22);
+    vTint = mix(uColor, graded, m);
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
-    gl_PointSize = mix(aSize, aFaceSize, m) * uPixelRatio * (14.0 / -mv.z);
+    gl_PointSize = mix(aSize, aFaceSize, m) * uPixelRatio * (13.5 / -mv.z);
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -181,8 +187,8 @@ const FRAG = /* glsl */ `
     float d = length(uv);
     float alpha = smoothstep(0.5, 0.0, d);
     alpha *= alpha;
-    vec3 col = vTint * (0.55 + vBright * 0.8);
-    gl_FragColor = vec4(col, alpha * vBright);
+    vec3 col = vTint * (0.5 + vBright * 0.55);
+    gl_FragColor = vec4(col, alpha * vBright * 0.65);
   }
 `;
 
@@ -197,17 +203,38 @@ function RockySphere() {
     [],
   );
   // Debug hooks: ?face=1 snaps to the face (screenshot/testing),
-  // ?amp=0.9 forces the voice envelope (jaw verification).
+  // ?amp=0.9 forces the voice envelope (jaw verification),
+  // ?morph=0.5 pins the transition for frame-accurate captures.
   const debug = useMemo(() => {
+    // Debug query params are test-only; production builds ignore them.
+    if (!import.meta.env.DEV) return { face: false, amp: null, morph: null };
     const q = new URLSearchParams(window.location.search);
     const raw = q.get("amp");
     const n = raw != null ? Number(raw) : NaN;
+    const rawM = q.get("morph");
+    const nM = rawM != null ? Number(rawM) : NaN;
     return {
       face: q.has("face"),
       amp: Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null,
+      morph: Number.isFinite(nM) ? Math.min(1, Math.max(0, nM)) : null,
     };
   }, []);
-  const morph = useRef(debug.face ? 1 : 0);
+  const morph = useRef(debug.face ? 1 : debug.morph ?? 0);
+  // Instrumentation surface for scripts/verify-rocky-render.mjs (dev only).
+  useMemo(() => {
+    if (!import.meta.env.DEV) return null;
+    window.__ROCKY_RENDER__ = {
+      frames: 0,
+      morph: 0,
+      amplitude: 0,
+      particleCount: COUNT,
+      faceDataLoaded: true,
+      calls: 0,
+      points: 0,
+    };
+    window.__ROCKY_RENDER_READY__ = false;
+    return null;
+  }, []);
   const uniforms = useMemo(
     () => ({
       uColor: { value: new THREE.Color(STATE_COLOR.idle) },
@@ -219,35 +246,48 @@ function RockySphere() {
     [],
   );
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const { agentState, audioAmp, ttsSpeaking, ttsAmp } = useStore.getState();
     const pts = points.current;
     if (!pts) return;
-    // TEMP DEBUG — remove after diagnosis
-    const dbg = (pts as any);
-    dbg.__n = (dbg.__n ?? 0) + 1;
-    if (dbg.__n <= 3) {
-      console.log("[SphereStage dbg]", JSON.stringify({
-        frame: dbg.__n,
-        debugFace: debug.face,
-        search: window.location.search,
-        morph: morph.current,
-        uMorph: uniforms.uMorph.value,
-        facePosAttr: !!pts.geometry.attributes.aFacePos,
-        faceSample: Array.from((pts.geometry.attributes.aFacePos as any)?.array?.slice(0, 6) ?? []),
-        posSample: Array.from((pts.geometry.attributes.position as any)?.array?.slice(0, 6) ?? []),
-      }));
-    }
     const t = performance.now() / 1000;
 
     // Face morph — driven by real Rocky TTS playback (or the ?face debug
-    // param), never by the mock agent-state script.
+    // param / ?morph pin), never by the mock agent-state script.
     const faceOn = ttsSpeaking || debug.face;
-    morph.current += ((faceOn ? 1 : 0) - morph.current) * Math.min(1, delta * 2.2);
+    const morphTarget = debug.morph ?? (faceOn ? 1 : 0);
+    morph.current += (morphTarget - morph.current) * Math.min(1, delta * 2.2);
     const m = morph.current;
-    uniforms.uMorph.value = m;
-    uniforms.uTime.value = t;
-    uniforms.uAmp.value = debug.amp ?? (ttsSpeaking ? ttsAmp : audioAmp);
+    const amp = debug.amp ?? (ttsSpeaking ? ttsAmp : audioAmp);
+    // R3F clones the `uniforms` prop into the live material, so the memoized
+    // object is only the initial seed — the renderer reads
+    // matRef.current.uniforms. Write through the material ref (falling back to
+    // the memoized object on the first frame, before the material mounts).
+    const u = matRef.current?.uniforms ?? uniforms;
+    u.uMorph.value = m;
+    u.uTime.value = t;
+    u.uAmp.value = amp;
+
+    // Render instrumentation (see src/rocky-globals.d.ts).
+    const dbg = window.__ROCKY_RENDER__;
+    if (dbg) {
+      dbg.frames++;
+      dbg.morph = m;
+      // Read back through the LIVE material uniforms (matRef), not the memoized
+      // seed — R3F clones the uniforms prop, so the seed never receives updates.
+      dbg.amplitude = (matRef.current?.uniforms ?? uniforms).uAmp.value;
+      dbg.faceDataLoaded = Boolean(pts.geometry.attributes.aFacePos);
+      dbg.calls = state.gl.info.render.calls;
+      dbg.points = state.gl.info.render.points;
+      // Material/uniform binding introspection (dev diagnosis).
+      const mat: any = matRef.current;
+      (dbg as any).matUMorph = mat?.uniforms?.uMorph?.value ?? null;
+      (dbg as any).matUniformsIsMemo = mat ? mat.uniforms === uniforms : null;
+      (dbg as any).matUMorphIsMemo = mat ? mat.uniforms?.uMorph === uniforms.uMorph : null;
+      (dbg as any).matUniformsKeys = mat ? Object.keys(mat.uniforms ?? {}).join(",") : null;
+      (dbg as any).matHasProgram = mat ? Boolean(mat.program) : null;
+      if (dbg.frames >= 30) window.__ROCKY_RENDER_READY__ = true;
+    }
 
     // State-driven motion — the spin freezes out as the face forms.
     const speed =
@@ -329,16 +369,30 @@ export default function SphereStage() {
   const shown: AgentState = ttsSpeaking ? "speaking" : agentState;
   return (
     <div className="relative h-full w-full">
-      <Canvas camera={{ position: [0, 0, 3.2], fov: 50 }} dpr={[1, 2]} gl={{ antialias: false }}>
+      <Canvas
+        camera={{ position: [0, 0, 3.2], fov: 50 }}
+        dpr={[1, 2]}
+        gl={{ antialias: false }}
+        onCreated={({ gl }) => {
+          if (import.meta.env.DEV) {
+            gl.domElement.addEventListener("webglcontextlost", () => {
+              (window.__ROCKY_EVENTS__ ??= []).push("webglcontextlost");
+            });
+          }
+        }}
+      >
         <color attach="background" args={["#030308"]} />
         <RockySphere />
         <EffectComposer>
           <Bloom
-            intensity={1.1}
-            luminanceThreshold={0.12}
-            luminanceSmoothing={0.3}
+            intensity={0.7}
+            luminanceThreshold={0.4}
+            luminanceSmoothing={0.25}
             mipmapBlur
           />
+          {/* Roll off HDR additive accumulation instead of clipping to white:
+              keeps dense cores blue/cyan rather than blown-out 255,255,255. */}
+          <ToneMapping mode={ToneMappingMode.NEUTRAL} />
         </EffectComposer>
       </Canvas>
       <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2">
