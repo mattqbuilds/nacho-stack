@@ -1,0 +1,1 @@
+"""Adapters package — implementations land in Phase 2+ (doc 07/08 §4)."""

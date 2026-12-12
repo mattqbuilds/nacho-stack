@@ -1,0 +1,121 @@
+{
+  "$defs": {
+    "Domain": {
+      "enum": [
+        "llm",
+        "hardware",
+        "voice",
+        "vision",
+        "agent",
+        "service",
+        "approval",
+        "alert",
+        "system"
+      ],
+      "title": "Domain",
+      "type": "string"
+    },
+    "Freshness": {
+      "enum": [
+        "MEASURED",
+        "DERIVED",
+        "ESTIMATED",
+        "HISTORICAL",
+        "STALE",
+        "UNAVAILABLE"
+      ],
+      "title": "Freshness",
+      "type": "string"
+    },
+    "Kind": {
+      "enum": [
+        "metric",
+        "state",
+        "event",
+        "alert",
+        "approval"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "Severity": {
+      "enum": [
+        "info",
+        "ok",
+        "warn",
+        "crit",
+        "none"
+      ],
+      "title": "Severity",
+      "type": "string"
+    }
+  },
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "ts": {
+      "format": "date-time",
+      "title": "Ts",
+      "type": "string"
+    },
+    "domain": {
+      "$ref": "#/$defs/Domain"
+    },
+    "kind": {
+      "$ref": "#/$defs/Kind"
+    },
+    "source": {
+      "title": "Source",
+      "type": "string"
+    },
+    "freshness": {
+      "$ref": "#/$defs/Freshness"
+    },
+    "severity": {
+      "$ref": "#/$defs/Severity",
+      "default": "none"
+    },
+    "subject": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Subject"
+    },
+    "payload": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Payload",
+      "type": "object"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason"
+    }
+  },
+  "required": [
+    "id",
+    "ts",
+    "domain",
+    "kind",
+    "source",
+    "freshness"
+  ],
+  "title": "Envelope",
+  "type": "object"
+}
