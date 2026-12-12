@@ -15,6 +15,7 @@
 | 05 | [Data Source Mapping](05-data-source-mapping.md) | Every metric → verified source → freshness class |
 | 06 | [Backend Event Schema](06-backend-event-schema.md) | Event envelope, SQLite tables, SSE/REST contract |
 | 07 | [Integration Plan](07-integration-plan.md) | Phases, acceptance tests, build order |
+| 08 | [Telemetry Bridge Design](08-telemetry-bridge-design.md) | 2026-12-12 source re-verification, deltas, `rocky-ops` backend spec |
 
 ## Hard constraints (from spec §12, non-negotiable)
 
