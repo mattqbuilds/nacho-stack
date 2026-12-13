@@ -172,9 +172,13 @@ export function ChatPanel({
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
         {msgs.length === 0 && (
-          <p className="t-body">
-            NO CHANNEL OPEN — transmit below; replies stream from the local model and can be voiced through Rocky XTTS. Enter sends · ♪ SPEAK replays a reply.
-          </p>
+          /* Empty state is vertically centered so the log never reads as a
+             floating line above a black void (portrait usability fix). */
+          <div className="flex h-full items-center justify-center px-4">
+            <p className="t-body max-w-[52ch] text-center text-t1">
+              NO CHANNEL OPEN — transmit below; replies stream from the local model and can be voiced through Rocky XTTS. Enter sends · ♪ SPEAK replays a reply.
+            </p>
+          </div>
         )}
         {msgs.map((m, i) => {
           const isUser = m.role === "user";

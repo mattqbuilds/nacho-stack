@@ -471,6 +471,30 @@ function RockySphere() {
   );
 }
 
+/* Aspect-aware camera fit: the face cloud measures x ∈ [-2.26, 2.60],
+   y ∈ [-1.42, 1.43] (99.5%: x ±2.1). At the default z=2.9/fov=50 the visible
+   half-width is tan(25°)·2.9·aspect ≈ 0.78·aspect — narrower than the face on
+   anything but wide landscape, so near-square portrait canvases crop the head.
+   Fit the camera so the face's horizontal extent always fits with a small
+   margin; this also lifts the vertical frame above the crown on narrow
+   canvases. fov stays 50 and framing proportions are preserved; standard
+   16:9 landscape still resolves to z=2.9 (2.25/(0.78·1.78) < 2.9). */
+function CameraFit() {
+  const camera = useThree((s) => s.camera);
+  const size = useThree((s) => s.size);
+  useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
+    if (!(cam instanceof THREE.PerspectiveCamera)) return;
+    const aspect = size.width / Math.max(1, size.height);
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    const FACE_HALF_W = 2.25; // horizontal spread incl. margin (measured from faceData)
+    const zDist = Math.max(2.9, FACE_HALF_W / (tanHalf * aspect));
+    cam.position.set(0, 0, zDist);
+    cam.updateProjectionMatrix();
+  }, [camera, size]);
+  return null;
+}
+
 export default function SphereStage() {
   const agentState = useStore((s) => s.agentState);
   const ttsSpeaking = useStore((s) => s.ttsSpeaking);
@@ -507,6 +531,7 @@ export default function SphereStage() {
         }}
       >
         <color attach="background" args={["#030308"]} />
+        <CameraFit />
         <RockySphere />
         {cinematic ? (
           <EffectComposer key="cinematic">

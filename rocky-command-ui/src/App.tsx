@@ -85,7 +85,7 @@ function BottomBar() {
     /* Portrait: footer wraps to two compact rows instead of overflowing —
        every status item stays visible (nothing is removed), secondary
        service pips group onto their own line. */
-    <footer className="glass-bar glass-bar--top flex h-14 items-center gap-5 px-4 portrait:h-auto portrait:min-h-14 portrait:flex-wrap portrait:gap-x-5 portrait:gap-y-1 portrait:py-1.5">
+    <footer className="glass-bar glass-bar--top flex h-14 items-center gap-5 px-4 portrait:h-auto portrait:min-h-14 portrait:flex-wrap portrait:gap-x-6 portrait:gap-y-1.5 portrait:py-2">
       {/* Phase 5: bottom-bar labels/values on shared tokens. */}
       <div className="flex flex-col">
         <span className="t-label">System readiness</span>
@@ -93,18 +93,20 @@ function BottomBar() {
           {ready ? "OPERATIONAL" : "DEGRADED"}
         </span>
       </div>
-      <div className="divider-v h-8" />
+      <div className="divider-v h-8 portrait:hidden" />
       <div className="flex flex-col">
         <span className="t-label">Mission progress</span>
         <span className="num t-bar text-cyan">{progress}% · {mission.stage}</span>
       </div>
-      <div className="divider-v h-8" />
+      <div className="divider-v h-8 portrait:hidden" />
       <div className="flex flex-col">
         <span className="t-label">Throughput</span>
         <span className="num t-bar text-t0">{llm.genTokS.toFixed(1)} tok/s</span>
       </div>
-      <div className="divider-v h-8" />
-      <div className="flex flex-1 flex-wrap items-center gap-3">
+      <div className="divider-v h-8 portrait:hidden" />
+      {/* Portrait: service pips drop to their own full-width row instead of
+          being squeezed between metrics and the telemetry stamp. */}
+      <div className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-1 portrait:w-full portrait:flex-none portrait:order-last portrait:border-t portrait:border-line/60 portrait:pt-1.5">
         {services.map((s) => <ServicePip key={s.id} s={s} />)}
       </div>
       {approvals > 0 && (
@@ -293,7 +295,7 @@ export default function App() {
           <ChatPanel
             className={chatFull
               ? "min-h-0 flex-1"
-              : "h-[210px] shrink-0 2xl:h-[250px] portrait:h-auto portrait:min-h-[200px] portrait:max-h-[42vh] portrait:flex-1"}
+              : "h-[210px] shrink-0 2xl:h-[250px] portrait:h-auto portrait:min-h-[200px] portrait:max-h-[34vh] portrait:flex-1"}
             speaking={speaking}
             onSpeak={speak}
             expanded={chatFull}
