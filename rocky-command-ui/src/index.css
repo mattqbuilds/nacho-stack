@@ -51,12 +51,15 @@ body,
 }
 
 /* Large-display scaling — the layout is designed at ~1080p density with fixed
-   px rail widths. On 2K/4K monitors (28" 4K at 100% = 3840px viewport) text
-   becomes unreadable, so scale the whole UI up proportionally via CSS zoom.
-   Zoom goes on `html` (root), which in Chromium behaves like page zoom: the
-   layout viewport is divided by the zoom factor, so height:100% still fits and
-   nothing clips. Browser/OS zoom composes on top of this. */
-@media (min-width: 2200px) {
+   px rail widths. On 2K/4K monitors text becomes unreadable, so scale the
+   whole UI up proportionally via CSS zoom. The low threshold (2100px) is
+   deliberate: the portrait Dell S2725QS reports a 2160px-wide viewport, and
+   an earlier 2200px cutoff missed it by 40px, rendering the entire console
+   at unreadable 1080p density. Zoom goes on `html` (root), which in Chromium
+   behaves like page zoom: the layout viewport is divided by the zoom factor,
+   so height:100% still fits and nothing clips. Browser/OS zoom composes on
+   top of this. */
+@media (min-width: 2100px) {
   html {
     zoom: 1.35;
   }
@@ -67,21 +70,61 @@ body,
   }
 }
 
-/* Noir vignette — dense night-city depth with faint city-haze blooms */
+/* Noir vignette — dense night-city depth with saturated city-haze blooms.
+   Altered Carbon S1 / BR2049 palette: violet zenith, cyan + magenta side
+   glows, a warm amber street-haze pooled along the bottom. */
 #root {
   background:
-    radial-gradient(ellipse 90% 60% at 50% 20%, rgba(36, 27, 78, 0.55), transparent 70%),
-    radial-gradient(ellipse 55% 45% at 85% 95%, rgba(0, 229, 255, 0.12), transparent 70%),
-    radial-gradient(ellipse 50% 40% at 8% 92%, rgba(255, 45, 149, 0.08), transparent 70%),
+    radial-gradient(ellipse 95% 55% at 50% 12%, rgba(48, 26, 96, 0.65), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 88% 92%, rgba(0, 229, 255, 0.20), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 6% 94%, rgba(255, 45, 149, 0.17), transparent 70%),
+    radial-gradient(ellipse 80% 30% at 50% 104%, rgba(255, 122, 26, 0.10), transparent 75%),
     var(--color-bg0);
 }
+
+/* Global CRT veil — faint scanlines + slow interference drift over the whole
+   console. Fixed, pointer-transparent, very low opacity: texture, not noise. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  opacity: 0.05;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.55) 0px, rgba(0, 0, 0, 0.55) 1px, transparent 1px, transparent 3px),
+    linear-gradient(115deg, transparent 40%, rgba(0, 229, 255, 0.10) 50%, transparent 60%);
+  background-size: auto, 250% 250%;
+  animation: crt-drift 14s linear infinite;
+}
+@keyframes crt-drift {
+  from { background-position: 0 0, -80% 0; }
+  to { background-position: 0 0, 180% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::after { animation: none; }
+}
+
+/* Holographic wordmark treatment lives with the .t-app typography rule
+   further down (cascade order matters — a later `color` would win). */
 
 /* Frosted glassmorphic HUD panel — thin luminous border, top-edge neon
    highlight, grounded heavier bottom, faint scanlines (spec: Cards & Panels) */
 .hud-panel {
   position: relative;
-  /* Wet-surface atmosphere: faint cyan/magenta blooms pooled at panel edges */
+  /* Wet-surface atmosphere: faint cyan/magenta blooms pooled at panel edges,
+     plus HUD corner brackets — thin cyan (top-left / bottom-left) and
+     magenta (top-right / bottom-right) L-marks, the terminal-frame read
+     that separates this from a flat dark card. */
   background:
+    linear-gradient(rgba(0, 229, 255, 0.45), rgba(0, 229, 255, 0.45)) left 10px top 10px / 16px 1px no-repeat,
+    linear-gradient(rgba(0, 229, 255, 0.45), rgba(0, 229, 255, 0.45)) left 10px top 10px / 1px 16px no-repeat,
+    linear-gradient(rgba(255, 45, 149, 0.45), rgba(255, 45, 149, 0.45)) right 10px top 10px / 16px 1px no-repeat,
+    linear-gradient(rgba(255, 45, 149, 0.45), rgba(255, 45, 149, 0.45)) right 10px top 10px / 1px 16px no-repeat,
+    linear-gradient(rgba(0, 229, 255, 0.4), rgba(0, 229, 255, 0.4)) left 10px bottom 10px / 16px 1px no-repeat,
+    linear-gradient(rgba(0, 229, 255, 0.4), rgba(0, 229, 255, 0.4)) left 10px bottom 10px / 1px 16px no-repeat,
+    linear-gradient(rgba(255, 45, 149, 0.4), rgba(255, 45, 149, 0.4)) right 10px bottom 10px / 16px 1px no-repeat,
+    linear-gradient(rgba(255, 45, 149, 0.4), rgba(255, 45, 149, 0.4)) right 10px bottom 10px / 1px 16px no-repeat,
     linear-gradient(0deg, rgba(0, 229, 255, 0.05), transparent 16%),
     linear-gradient(180deg, rgba(255, 45, 149, 0.03), transparent 10%),
     rgba(10, 12, 20, 0.78);
@@ -217,8 +260,15 @@ body,
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--color-t0);
-  text-shadow: 0 0 14px rgba(0, 255, 159, 0.35);
+  /* Holographic wordmark — cyan→violet→magenta gradient clipped to the
+     glyphs with a soft chromatic halo (Altered Carbon / BR2049 storefront
+     sign energy). drop-shadow replaces text-shadow: with transparent
+     gradient-clipped text, text-shadow smears behind the glyphs. */
+  background: linear-gradient(92deg, #00e5ff 0%, #b44dff 48%, #ff2d95 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.45)) drop-shadow(0 0 22px rgba(255, 45, 149, 0.25));
 }
 .t-stat-lg {
   font-family: var(--font-mono);

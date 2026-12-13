@@ -36,7 +36,7 @@ function TopBar() {
        dual-span trick instead of disappearing (identity + privacy labels kept). */
     <header className="glass-bar flex h-12 items-center gap-3 overflow-hidden px-4 portrait:gap-2">
       {/* Phase 5: wordmark on the shared type token (was an ad-hoc 19px). */}
-      <span className="t-app neon-text shrink-0 whitespace-nowrap">ROCKY // COMMAND CENTER</span>
+      <span className="t-app shrink-0 whitespace-nowrap">ROCKY // COMMAND CENTER</span>
       <span className="t-status shrink-0 whitespace-nowrap rounded border border-violet-400/50 bg-violet-400/10 px-2 py-0.5 text-violet-300">
         <span className="portrait:hidden">MOCK DATA — Phase 1 prototype</span>
         <span className="hidden portrait:inline">MOCK · PROTO</span>
@@ -295,7 +295,12 @@ export default function App() {
           <ChatPanel
             className={chatFull
               ? "min-h-0 flex-1"
-              : "h-[210px] shrink-0 2xl:h-[250px] portrait:h-auto portrait:min-h-[200px] portrait:max-h-[34vh] portrait:flex-1"}
+              /* Portrait: stage is capped at 50vh; chat must claim ALL the
+                 remaining height (flex-1, no max-h) or a dead band opens
+                 between chat and the footer. Chat's message log is itself a
+                 min-h-0 overflow-y-auto flex child, so it stays bounded and
+                 self-scrolling at any viewport height. */
+              : "h-[210px] shrink-0 2xl:h-[250px] portrait:h-auto portrait:min-h-[200px] portrait:flex-1"}
             speaking={speaking}
             onSpeak={speak}
             expanded={chatFull}
