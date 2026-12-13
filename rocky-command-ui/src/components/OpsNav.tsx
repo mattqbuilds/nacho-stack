@@ -42,6 +42,33 @@ export function OpsNav() {
   const alerts = useStore((s) => s.alerts);
   const closeRef = useRef<HTMLButtonElement>(null);
   const lastFocused = useRef<Element | null>(null);
+  /* The drawer is a fixed bottom-anchored overlay; the tab strip below it is
+     z-50 (above the drawer's z-40) so tabs stay clickable while open. Without
+     an offset the strip paints ON TOP of the drawer's lower content (GPU rows
+     etc. got covered). Measure the strip and pad the overlay so the drawer
+     lands exactly above it. */
+  const navRef = useRef<HTMLElement>(null);
+  const [navH, setNavH] = useState(0);
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+    /* Lift the drawer above ALL bottom chrome: the tab strip AND the footer
+       that sits below it. The offset is the distance from the viewport bottom
+       to the strip's top edge (footer + strip). 0 when the strip is hidden
+       (landscape) so the drawer isn't pushed off-screen. */
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setNavH(r.height === 0 ? 0 : Math.max(0, window.innerHeight - r.top));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
 
   const pending = approvals.filter((a) => a.status === "pending");
   const highRisk = pending.filter((a) => a.risk === "high").length;
@@ -89,6 +116,7 @@ export function OpsNav() {
     <>
       {/* Tab strip — portrait only (App.tsx hides it in landscape) */}
       <nav
+        ref={navRef}
         aria-label="Operational panels"
         data-testid="opsnav"
         className="glass-bar relative z-50 hidden shrink-0 items-center gap-1 overflow-x-auto border-t border-line/40 px-2 py-1 portrait:flex"
@@ -116,7 +144,7 @@ export function OpsNav() {
       {/* Drawer — overlay so the face stage + chat stay mounted underneath
           (no canvas remount, no state loss when returning to workspace) */}
       {open && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center portrait:flex" role="presentation">
+        <div className="fixed inset-0 z-40 flex items-end justify-center portrait:flex" role="presentation" style={{ paddingBottom: navH }}>
           <div
             className="modal-scrim absolute inset-0"
             onClick={() => setOpen(null)}
