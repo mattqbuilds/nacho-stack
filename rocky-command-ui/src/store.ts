@@ -41,6 +41,9 @@ interface AppState {
   audit: AuditRow[];
   lastUpdate: number;
   auditOpen: boolean;
+  /** Active rendering quality profile — driven by measured frame time (see SphereStage). */
+  renderProfile: "cinematic" | "operations";
+  setRenderProfile: (p: "cinematic" | "operations") => void;
   decide: (id: string, decision: "approved" | "rejected") => void;
   ackAlert: (id: string) => void;
   setAuditOpen: (open: boolean) => void;
@@ -182,6 +185,8 @@ export const useStore = create<AppState>((set) => ({
   ],
   lastUpdate: t,
   auditOpen: false,
+  renderProfile: "cinematic",
+  setRenderProfile: (p) => set({ renderProfile: p }),
   decide: (id, decision) =>
     set((s) => ({
       approvals: s.approvals.map((a) => (a.id === id ? { ...a, status: decision } : a)),

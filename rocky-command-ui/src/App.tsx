@@ -12,6 +12,7 @@ import {
   VoicePanel,
 } from "./components/Panels";
 import { ChatPanel } from "./components/ChatPanel";
+import { OpsNav } from "./components/OpsNav";
 import type { ServiceStat } from "./types";
 
 const STATUS_COLOR: Record<ServiceStat["status"], string> = {
@@ -30,26 +31,34 @@ function TopBar() {
   const alerts = useStore((s) => s.alerts).filter((a) => !a.ack);
   const setAuditOpen = useStore((s) => s.setAuditOpen);
   return (
-    <header className="glass-bar flex h-12 items-center gap-4 px-4">
-      <span className="neon-text text-[15px] font-bold tracking-widest text-cyan">ROCKY // COMMAND CENTER</span>
-      <span className="rounded border border-violet-400/50 bg-violet-400/10 px-2 py-0.5 text-[11px] font-semibold text-violet-300">
-        MOCK DATA — Phase 1 prototype
+    /* Phase 1 (portrait): flex children get shrink-0 + whitespace-nowrap so
+       nothing reflows into wrapped text; secondary badges shorten via the
+       dual-span trick instead of disappearing (identity + privacy labels kept). */
+    <header className="glass-bar flex h-12 items-center gap-3 overflow-hidden px-4 portrait:gap-2">
+      {/* Phase 5: wordmark on the shared type token (was an ad-hoc 19px). */}
+      <span className="t-app neon-text shrink-0 whitespace-nowrap">ROCKY // COMMAND CENTER</span>
+      <span className="t-status shrink-0 whitespace-nowrap rounded border border-violet-400/50 bg-violet-400/10 px-2 py-0.5 text-violet-300">
+        <span className="portrait:hidden">MOCK DATA — Phase 1 prototype</span>
+        <span className="hidden portrait:inline">MOCK · PROTO</span>
       </span>
-      <span className="rounded border border-ok/40 bg-ok/10 px-2 py-0.5 text-[11px] text-ok">LOCAL · 100% PRIVATE</span>
-      <span className="num rounded border border-magenta/60 bg-magenta/10 px-2 py-0.5 text-[11px] font-bold text-magenta shadow-[0_0_10px_rgba(255,45,149,0.4)]">
+      <span className="t-status shrink-0 whitespace-nowrap rounded border border-ok/40 bg-ok/10 px-2 py-0.5 text-ok">
+        <span className="portrait:hidden">LOCAL · 100% PRIVATE</span>
+        <span className="hidden portrait:inline">LOCAL</span>
+      </span>
+      <span className="t-status shrink-0 whitespace-nowrap rounded border border-magenta/60 bg-magenta/10 px-2 py-0.5 text-magenta shadow-[0_0_10px_rgba(255,45,149,0.4)] portrait:hidden">
         NOIR·v2
       </span>
-      <div className="flex-1" />
+      <div className="min-w-0 flex-1" />
       {alerts.length > 0 && (
-        <span className="num rounded border border-warn/50 bg-warn/10 px-2 py-0.5 text-[11px] text-warn">
+        <span className="t-status shrink-0 whitespace-nowrap rounded border border-warn/50 bg-warn/10 px-2 py-0.5 text-warn">
           ⚠ {alerts.length} alert{alerts.length > 1 ? "s" : ""}
         </span>
       )}
       <button onClick={() => setAuditOpen(true)}
-        className="btn-ghost rounded px-2 py-0.5 text-[11px]">
+        className="btn-ghost shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-[12px]">
         Audit trail
       </button>
-      <span className="num text-[12px] text-t1">{now.toLocaleTimeString()}</span>
+      <span className="num t-bar shrink-0 whitespace-nowrap text-t1">{now.toLocaleTimeString()}</span>
     </header>
   );
 }
@@ -59,7 +68,7 @@ function ServicePip({ s }: { s: ServiceStat }) {
     <div className="flex items-center gap-1.5" title={`${s.name}: ${s.detail}`}>
       <span className="glow-dot h-2 w-2 rounded-full"
         style={{ background: STATUS_COLOR[s.status], color: STATUS_COLOR[s.status] }} />
-      <span className="text-[11px] text-t1">{s.name}</span>
+      <span className="t-label">{s.name}</span>
     </div>
   );
 }
@@ -73,33 +82,37 @@ function BottomBar() {
   const progress = Math.round((mission.verified / mission.total) * 100);
   const ready = services.every((s) => s.status === "ok");
   return (
-    <footer className="glass-bar glass-bar--top flex h-14 items-center gap-5 px-4">
+    /* Portrait: footer wraps to two compact rows instead of overflowing —
+       every status item stays visible (nothing is removed), secondary
+       service pips group onto their own line. */
+    <footer className="glass-bar glass-bar--top flex h-14 items-center gap-5 px-4 portrait:h-auto portrait:min-h-14 portrait:flex-wrap portrait:gap-x-5 portrait:gap-y-1 portrait:py-1.5">
+      {/* Phase 5: bottom-bar labels/values on shared tokens. */}
       <div className="flex flex-col">
-        <span className="text-[9px] uppercase tracking-[0.14em] text-t2">System readiness</span>
-        <span className={`num text-[12px] font-bold ${ready ? "text-ok" : "text-warn"}`}>
+        <span className="t-label">System readiness</span>
+        <span className={`num t-bar ${ready ? "text-ok" : "text-warn"}`}>
           {ready ? "OPERATIONAL" : "DEGRADED"}
         </span>
       </div>
       <div className="divider-v h-8" />
       <div className="flex flex-col">
-        <span className="text-[9px] uppercase tracking-[0.14em] text-t2">Mission progress</span>
-        <span className="num text-[12px] font-bold text-cyan">{progress}% · {mission.stage}</span>
+        <span className="t-label">Mission progress</span>
+        <span className="num t-bar text-cyan">{progress}% · {mission.stage}</span>
       </div>
       <div className="divider-v h-8" />
       <div className="flex flex-col">
-        <span className="text-[9px] uppercase tracking-[0.14em] text-t2">Throughput</span>
-        <span className="num text-[12px] text-t0">{llm.genTokS.toFixed(1)} tok/s</span>
+        <span className="t-label">Throughput</span>
+        <span className="num t-bar text-t0">{llm.genTokS.toFixed(1)} tok/s</span>
       </div>
       <div className="divider-v h-8" />
       <div className="flex flex-1 flex-wrap items-center gap-3">
         {services.map((s) => <ServicePip key={s.id} s={s} />)}
       </div>
       {approvals > 0 && (
-        <span className="num rounded border border-crit/50 bg-crit/10 px-2 py-0.5 text-[11px] text-crit">
+        <span className="t-status rounded border border-crit/50 bg-crit/10 px-2 py-0.5 text-crit">
           {approvals} pending approval{approvals > 1 ? "s" : ""}
         </span>
       )}
-      <span className="num text-[11px] text-t2">
+      <span className="num t-meta">
         telemetry {new Date(lastUpdate).toLocaleTimeString()}
       </span>
     </footer>
@@ -115,13 +128,13 @@ function AuditDrawer() {
     <div className="modal-scrim fixed inset-0 z-50 flex justify-end" onClick={() => setOpen(false)}>
       <div className="modal-glass h-full w-[420px] rounded-l-2xl p-4" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-[13px] font-semibold tracking-wide text-t0">AUDIT TRAIL</h2>
-          <button onClick={() => setOpen(false)} className="btn-ghost rounded px-1.5 text-[12px]">✕</button>
+          <h2 className="panel-title">AUDIT TRAIL</h2>
+          <button onClick={() => setOpen(false)} className="btn-ghost rounded px-1.5 text-[13px]">✕</button>
         </div>
         <div className="flex flex-col gap-1">
           {audit.map((r, i) => (
-            <div key={i} className="rounded border border-line bg-bg2 px-2 py-1 text-[11px]">
-              <span className="num text-t2">{new Date(r.ts).toLocaleString()}</span>
+            <div key={i} className="rounded border border-line bg-bg2 px-2 py-1 text-[12px]">
+              <span className="num t-meta">{new Date(r.ts).toLocaleString()}</span>
               <span className="ml-2 text-t1">{r.actor}</span>
               <span className="ml-2 text-t0">{r.action}</span>
               <span className="ml-2 text-ok">{r.outcome}</span>
@@ -145,6 +158,26 @@ export default function App() {
   const ampTimerRef = useRef<number | null>(null);
   const speakToken = useRef(0);
   const [speaking, setSpeaking] = useState(false);
+  // Phase 1: full-chat mode — chat takes the whole center column and the
+  // face stage yields; toggled from the Chat header, back to the face dock.
+  const [chatFull, setChatFull] = useState(false);
+  // Rail collapse — panels slide all the way to the screen edge so the face
+  // stage owns the full viewport (portrait displays, e.g. Dell S2725QS
+  // 2160×3840 @ 120Hz). Persisted across reloads.
+  const [leftOpen, setLeftOpen] = useState(() => {
+    try { return localStorage.getItem("rocky.rail.left") !== "0"; } catch { return true; }
+  });
+  const [rightOpen, setRightOpen] = useState(() => {
+    try { return localStorage.getItem("rocky.rail.right") !== "0"; } catch { return true; }
+  });
+  const toggleRail = useCallback((side: "left" | "right") => {
+    const key = side === "left" ? "rocky.rail.left" : "rocky.rail.right";
+    if (side === "left") {
+      setLeftOpen((v) => { try { localStorage.setItem(key, v ? "0" : "1"); } catch { /* ignore */ } return !v; });
+    } else {
+      setRightOpen((v) => { try { localStorage.setItem(key, v ? "0" : "1"); } catch { /* ignore */ } return !v; });
+    }
+  }, []);
 
   const stopAmpTimer = () => {
     if (ampTimerRef.current != null) {
@@ -231,34 +264,83 @@ export default function App() {
   return (
     <div className="flex h-full flex-col">
       <TopBar />
-      <div className="flex min-h-0 flex-1">
-        {/* Left rail */}
-        <aside className="flex w-[360px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-line p-3">
-          <MissionPanel />
-          <ApprovalsPanel />
+      <div className="relative flex min-h-0 flex-1">
+        {/* Left rail — collapses fully to the screen edge (width animates to
+            0); the fixed-width inner column keeps panels from squashing
+            during the slide. */}
+        <aside
+          inert={!leftOpen}
+          className={`shrink-0 overflow-hidden transition-[width] duration-300 ease-out portrait:hidden ${leftOpen ? "w-[360px]" : "w-0"}`}
+        >
+          <div className="flex h-full w-[360px] flex-col gap-3 overflow-y-auto border-r border-line p-3">
+            <MissionPanel />
+            <ApprovalsPanel />
+            <ActivityStream />
+          </div>
         </aside>
-        {/* Center stage */}
-        <main className="flex min-w-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1">
-            <SphereStage />
-          </div>
-          <div className="flex h-[320px] shrink-0 gap-3 border-t border-line p-3">
-            <ChatPanel className="min-h-0 flex-[2]" speaking={speaking} onSpeak={speak} />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <ActivityStream />
+        {/* Center stage — face-first (Phase 1): the particle face is the
+            primary visual element; chat is a compact bounded dock beneath it,
+            expandable to full-chat mode on demand (face stage yields then). */}
+        <main className="flex min-w-0 flex-1 flex-col gap-3 p-3">
+          {!chatFull && (
+            /* Portrait: the face stage is height-capped (~half the viewport)
+               so it never dominates the screen; camera framing/proportions
+               are untouched — R3F resizes the canvas, fov/z stay fixed. */
+            <div className="relative min-h-0 flex-1 portrait:max-h-[50vh]">
+              <SphereStage />
             </div>
-            <div className="flex w-[300px] shrink-0 flex-col">
-              <VoicePanel />
-            </div>
-          </div>
+          )}
+          <ChatPanel
+            className={chatFull
+              ? "min-h-0 flex-1"
+              : "h-[210px] shrink-0 2xl:h-[250px] portrait:h-auto portrait:min-h-[200px] portrait:max-h-[42vh] portrait:flex-1"}
+            speaking={speaking}
+            onSpeak={speak}
+            expanded={chatFull}
+            onToggleExpanded={() => setChatFull((v) => !v)}
+          />
         </main>
-        {/* Right rail */}
-        <aside className="flex w-[380px] shrink-0 flex-col gap-3 overflow-y-auto border-l border-line p-3">
-          <LLMPanel />
-          <HardwarePanel />
-          <VisionPanel />
+        {/* Right rail — same edge-collapse behavior as the left. */}
+        <aside
+          inert={!rightOpen}
+          className={`shrink-0 overflow-hidden transition-[width] duration-300 ease-out portrait:hidden ${rightOpen ? "w-[380px]" : "w-0"}`}
+        >
+          <div className="flex h-full w-[380px] flex-col gap-3 overflow-y-auto border-l border-line p-3">
+            <LLMPanel />
+            <HardwarePanel />
+            <VoicePanel />
+            <VisionPanel />
+          </div>
         </aside>
+        {/* Edge tabs — slim handles that ride the rail/stage boundary. Open:
+            tap to push the rail off-screen. Collapsed: they sit flush against
+            the screen edge to bring the rail back. */}
+        <button
+          type="button"
+          onClick={() => toggleRail("left")}
+          aria-expanded={leftOpen}
+          aria-label={leftOpen ? "Collapse left rail to screen edge" : "Expand left rail"}
+          title={leftOpen ? "Collapse left rail" : "Expand left rail"}
+          className="rail-tab absolute top-1/2 z-20 -translate-y-1/2 rounded-r-md transition-[left] duration-300 ease-out portrait:hidden"
+          style={{ left: leftOpen ? 360 : 0 }}
+        >
+          {leftOpen ? "◂" : "▸"}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleRail("right")}
+          aria-expanded={rightOpen}
+          aria-label={rightOpen ? "Collapse right rail to screen edge" : "Expand right rail"}
+          title={rightOpen ? "Collapse right rail" : "Expand right rail"}
+          className="rail-tab absolute top-1/2 z-20 -translate-y-1/2 rounded-l-md transition-[right] duration-300 ease-out portrait:hidden"
+          style={{ right: rightOpen ? 380 : 0 }}
+        >
+          {rightOpen ? "▸" : "◂"}
+        </button>
       </div>
+      {/* Portrait operational navigation (tab strip + drawer). Renders nothing
+          in landscape — the rails own those panels there. */}
+      <OpsNav />
       <BottomBar />
       <AuditDrawer />
     </div>

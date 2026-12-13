@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { useStore } from "../store";
@@ -19,7 +19,7 @@ const FRESH_COLOR: Record<Freshness, string> = {
 export function FreshTag({ f, ts }: { f: Freshness; ts?: number }) {
   const age = ts ? Math.round((Date.now() - ts) / 1000) : null;
   return (
-    <span className="num inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: FRESH_COLOR[f], textShadow: `0 0 8px ${FRESH_COLOR[f]}99` }}>
+    <span className="num inline-flex items-center gap-1 text-[14px] font-semibold" style={{ color: FRESH_COLOR[f], textShadow: `0 0 8px ${FRESH_COLOR[f]}99` }}>
       <span className="glow-dot inline-block h-1.5 w-1.5 rounded-full" style={{ background: FRESH_COLOR[f] }} />
       {f}
       {age !== null && age > 60 ? ` · ${Math.floor(age / 60)}m ago` : ""}
@@ -33,20 +33,77 @@ export function Panel({
   ts,
   children,
   className = "",
+  id,
 }: {
   title: string;
   fresh: Freshness;
   ts?: number;
   children: React.ReactNode;
   className?: string;
+  /** Stable storage key for collapsed state; defaults to the title. */
+  id?: string;
 }) {
+  const key = `rocky.panel.collapsed.${id ?? title}`;
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () =>
+    setCollapsed((c) => {
+      const next = !c;
+      try {
+        localStorage.setItem(key, next ? "1" : "0");
+      } catch {
+        /* storage unavailable — collapse still works for the session */
+      }
+      return next;
+    });
+  // When collapsed the panel shrinks to its header: drop stretch classes
+  // (flex-1/min-h-0) but keep visual modifiers like hud-panel--magenta.
+  const shown = collapsed ? className.replace(/\bflex-1\b|\bmin-h-0\b/g, "").trim() : className;
   return (
-    <section className={`hud-panel flex flex-col gap-2 p-3 ${className}`}>
-      <header className="flex items-center justify-between">
-        <h2 className="panel-title">{title}</h2>
+    <section className={`hud-panel flex flex-col p-3 ${collapsed ? "" : "gap-2"} ${shown}`}>
+      <header
+        role="button"
+        tabIndex={0}
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? `Expand ${title}` : `Collapse ${title}`}
+        title={collapsed ? "Expand panel" : "Collapse panel"}
+        onClick={toggle}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggle();
+          }
+        }}
+        className="flex cursor-pointer items-center justify-between gap-2 select-none"
+      >
+        <h2 className="panel-title flex items-center gap-2">
+          <span
+            aria-hidden
+            className={`text-[12px] text-t2 transition-transform duration-200 ${collapsed ? "-rotate-90" : ""}`}
+          >
+            ▼
+          </span>
+          {title}
+        </h2>
         <FreshTag f={fresh} ts={ts} />
       </header>
-      {children}
+      {/* Vertical collapse: grid-template-rows 1fr → 0fr animates the body
+          height smoothly; inert + aria-hidden keep collapsed controls out of
+          the tab order and the a11y tree. */}
+      <div className="collapse-wrap min-h-0 flex-1" data-collapsed={collapsed}>
+        <div
+          className="collapse-inner flex min-h-0 flex-col gap-2"
+          aria-hidden={collapsed}
+          inert={collapsed}
+        >
+          {children}
+        </div>
+      </div>
     </section>
   );
 }
@@ -54,13 +111,13 @@ export function Panel({
 function Stat({ label, value, unit, warn }: { label: string; value: string | number; unit?: string; warn?: boolean }) {
   return (
     <div className="flex flex-col">
-      <span className="text-[11px] uppercase tracking-[0.14em] text-t2">{label}</span>
+      <span className="text-[14px] uppercase tracking-[0.14em] text-t2">{label}</span>
       <span
-        className={`num text-[17px] font-bold ${warn ? "text-warn" : "text-t0"}`}
+        className={`num text-[22px] font-bold ${warn ? "text-warn" : "text-t0"}`}
         style={{ textShadow: warn ? "0 0 12px rgba(255,179,0,0.7)" : "0 0 12px rgba(0,229,255,0.55)" }}
       >
         {value}
-        {unit && <span className="ml-1 text-[11px] font-normal text-t2">{unit}</span>}
+        {unit && <span className="ml-1 text-[14px] font-normal text-t2">{unit}</span>}
       </span>
     </div>
   );
@@ -68,7 +125,7 @@ function Stat({ label, value, unit, warn }: { label: string; value: string | num
 
 /* ---------- uPlot mini chart ---------- */
 
-function MiniChart({ data, color, height = 56 }: { data: number[]; color: string; height?: number }) {
+function MiniChart({ data, color, height = 68 }: { data: number[]; color: string; height?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<uPlot | null>(null);
 
@@ -84,7 +141,10 @@ function MiniChart({ data, color, height = 56 }: { data: number[]; color: string
         // need the trend line. Y-axis labels stay; their stroke is readable gray
         // (uPlot's #000 default is invisible on the noir background).
         scales: { x: { time: false } },
-        axes: [{ show: false }, { stroke: "#9db1cf", grid: { stroke: "#24314d" } }],
+        axes: [
+          { show: false },
+          { stroke: "#9db1cf", grid: { stroke: "#24314d" }, font: "14px ui-monospace, SFMono-Regular, Menlo, monospace", size: 34 },
+        ],
         series: [{}, { stroke: color, width: 2.5, fill: color + "33" }],
         legend: { show: false },
         cursor: { sync: { key: "rocky" }, show: false },
@@ -123,7 +183,7 @@ export function LLMPanel() {
         <Stat label="Errors" value={llm.errors} warn={llm.errors > 0} />
       </div>
       <div>
-        <div className="mb-1 flex justify-between text-[11px] text-t2">
+        <div className="mb-1 flex justify-between text-[14px] text-t2">
           <span>Context {llm.contextUsed.toLocaleString()} / {llm.contextMax.toLocaleString()} ({pct}%)</span>
           <span>KV {llm.kvUsedPct.toFixed(0)}%</span>
         </div>
@@ -132,7 +192,7 @@ export function LLMPanel() {
         </div>
       </div>
       <MiniChart data={llm.tokHist} color="#00e5ff" />
-      <div className="text-[11px] text-t2">
+      <div className="text-[14px] text-t2">
         {llm.model} · {llm.runtime} · MTP accept {llm.mtpAcceptPct || "—"}%
       </div>
     </Panel>
@@ -149,8 +209,8 @@ export function HardwarePanel() {
       {gpus.map((g) => (
         <div key={g.name} className="rounded border border-line bg-bg2 p-2">
           <div className="mb-1 flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-t1">{g.name}</span>
-            {g.throttle && <span className="text-[11px] text-crit">{g.throttle}</span>}
+            <span className="text-[14px] font-semibold text-t1">{g.name}</span>
+            {g.throttle && <span className="text-[14px] text-crit">{g.throttle}</span>}
           </div>
           <div className="grid grid-cols-4 gap-2">
             <Stat label="VRAM" value={`${g.vramUsedGb.toFixed(1)}/${g.vramTotalGb}`} unit="GB" />
@@ -161,7 +221,7 @@ export function HardwarePanel() {
           <MiniChart data={g.utilHist} color="#00ff9f" height={36} />
         </div>
       ))}
-      <div className="grid grid-cols-3 gap-2 text-[11px] text-t1">
+      <div className="grid grid-cols-3 gap-2 text-[14px] text-t1">
         <span>CPU {cpu.pct}%</span>
         <span>RAM {cpu.ramUsedGb.toFixed(1)}/{cpu.ramTotalGb} GB</span>
         <span className="text-crit">Per-proc VRAM: UNAVAILABLE</span>
@@ -177,15 +237,15 @@ export function MissionPanel() {
   const progress = Math.round((m.verified / m.total) * 100);
   return (
     <Panel title="Mission Control" fresh="MOCK">
-      <div className="text-[12px] font-semibold text-t0">{m.title}</div>
-      <div className="text-[11px] text-t1">{m.objective}</div>
+      <div className="text-[15px] font-semibold text-t0">{m.title}</div>
+      <div className="text-[14px] text-t1">{m.objective}</div>
       <div className="flex items-center gap-2">
         <div className="h-1.5 flex-1 overflow-hidden rounded bg-bg3">
           <div className="bar-fill h-full bg-ok text-ok transition-all" style={{ width: `${progress}%` }} />
         </div>
-        <span className="num text-[11px] text-ok">{progress}%</span>
+        <span className="num text-[14px] text-ok">{progress}%</span>
       </div>
-      <div className="grid grid-cols-2 gap-1 text-[11px]">
+      <div className="grid grid-cols-2 gap-1 text-[14px]">
         <span className="text-t2">Stage</span><span className="text-t1">{m.stage}</span>
         <span className="text-t2">Action</span><span className="text-t1">{m.action}</span>
         <span className="text-t2">Next</span><span className="text-t1">{m.next}</span>
@@ -193,7 +253,7 @@ export function MissionPanel() {
       </div>
       <ol className="flex flex-col gap-1">
         {m.steps.map((s, i) => (
-          <li key={i} className="flex items-start gap-2 text-[11px]">
+          <li key={i} className="flex items-start gap-2 text-[14px]">
             <span className={
               s.status === "complete" ? "text-ok" : s.status === "active" ? "text-cyan pulse-soft" : "text-t2"
             }>
@@ -224,7 +284,7 @@ export function VoicePanel() {
         <Stat label="Queue" value={v.chunkQueue} />
         <Stat label="GPU" value={v.gpuAllocPct ? v.gpuAllocPct.toFixed(0) : "—"} unit="%" />
       </div>
-      <div className="text-[11px] text-t1">
+      <div className="text-[14px] text-t1">
         {v.ttsEngine} · playback: <span className={v.playback === "playing" ? "text-ok" : "text-t2"}>{v.playback}</span>
       </div>
       <div className="flex h-8 items-end gap-px">
@@ -232,7 +292,7 @@ export function VoicePanel() {
           <div key={i} className="flex-1 rounded-sm bg-cyan/70 shadow-[0_0_5px_rgba(0,229,255,0.35)]" style={{ height: `${Math.max(2, a * 100)}%` }} />
         ))}
       </div>
-      <div className="text-[11px] text-crit">Mic state: UNAVAILABLE — no probe in Phase 1</div>
+      <div className="text-[14px] text-crit">Mic state: UNAVAILABLE — no probe in Phase 1</div>
     </Panel>
   );
 }
@@ -244,21 +304,21 @@ export function VisionPanel() {
   const staleMin = v.lastCaptureTs ? Math.round((Date.now() - v.lastCaptureTs) / 60000) : null;
   return (
     <Panel title="Vision Ops" fresh={v.stale ? "STALE" : "MOCK"} ts={v.ts}>
-      <div className="flex h-20 items-center justify-center rounded border border-dashed border-line bg-bg2 text-[11px] text-t2">
+      <div className="flex h-20 items-center justify-center rounded border border-dashed border-line bg-bg2 text-[14px] text-t2">
         No screenshot in Phase 1 mock
       </div>
-      <div className="grid grid-cols-2 gap-1 text-[11px]">
+      <div className="grid grid-cols-2 gap-1 text-[14px]">
         <span className="text-t2">Service</span><span className="text-t1">{v.service}</span>
         <span className="text-t2">Capture</span><span className="text-t1">{v.captureMs} ms</span>
         <span className="text-t2">Inference</span><span className="text-t1">{(v.inferMs! / 1000).toFixed(1)} s</span>
         <span className="text-t2">Watching</span><span className={v.watching ? "text-ok" : "text-t2"}>{v.watching ? "yes" : "no"}</span>
       </div>
       {v.stale && staleMin !== null && (
-        <div className="rounded border border-warn/40 bg-warn/10 px-2 py-1 text-[11px] text-warn">
+        <div className="rounded border border-warn/40 bg-warn/10 px-2 py-1 text-[14px] text-warn">
           ⚠ Observation stale — {staleMin} min old
         </div>
       )}
-      {v.observation && <div className="text-[11px] text-t1">“{v.observation}”</div>}
+      {v.observation && <div className="text-[14px] text-t1">“{v.observation}”</div>}
     </Panel>
   );
 }
@@ -270,9 +330,9 @@ export function ActivityStream() {
   return (
     <Panel title="Activity · Tool Ops" fresh="MOCK" className="min-h-0 flex-1">
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-        {events.length === 0 && <div className="text-[11px] text-t2">NO DATA — waiting for first tool event</div>}
+        {events.length === 0 && <div className="text-[14px] text-t2">NO DATA — waiting for first tool event</div>}
         {events.map((e) => (
-          <div key={e.id} className="rounded border border-line bg-bg2 px-2 py-1.5 text-[11px] transition-colors hover:border-cyan/30">
+          <div key={e.id} className="rounded border border-line bg-bg2 px-2 py-1.5 text-[14px] transition-colors hover:border-cyan/30">
             <div className="flex items-center justify-between">
               <span className="num font-semibold text-cyan">{e.tool}</span>
               <span className="num text-t2">
@@ -280,7 +340,7 @@ export function ActivityStream() {
               </span>
             </div>
             <div className="text-t1">{e.operation}</div>
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex items-center justify-between text-[14px]">
               <span className="text-t2">{e.result}</span>
               <span className={e.verification === "pass" ? "text-ok" : e.verification === "fail" ? "text-crit" : "text-warn"}>
                 {e.verification}
@@ -300,23 +360,23 @@ export function ApprovalsPanel() {
   const decide = useStore((s) => s.decide);
   const pending = approvals.filter((a) => a.status === "pending");
   return (
-    <Panel title={`Approvals (${pending.length} pending)`} fresh="MOCK" className="hud-panel--magenta">
-      {pending.length === 0 && <div className="text-[11px] text-t2">No pending approvals</div>}
+    <Panel title={`Approvals (${pending.length} pending)`} fresh="MOCK" className="hud-panel--magenta" id="approvals">
+      {pending.length === 0 && <div className="text-[14px] text-t2">No pending approvals</div>}
       {pending.map((a) => (
-        <div key={a.id} className={`rounded border p-2 ${a.risk === "high" ? "border-crit/50 bg-crit/5 crit-shimmer" : "border-line bg-bg2"}`}>
+        <div key={a.id} className={`rounded-r-sm border border-l-4 p-2 ${a.risk === "high" ? "border-crit/40 border-l-crit bg-crit/[0.07] crit-shimmer" : "border-line border-l-cyan/60 bg-bg2"}`}>
           <div className="flex items-center justify-between">
-            <span className="num text-[11px] font-semibold text-t0">{a.action}</span>
-            <span className={`text-[11px] ${a.risk === "high" ? "text-crit" : "text-t2"}`}>{a.risk} risk</span>
+            <span className="num text-[14px] font-semibold text-t0">{a.action}</span>
+            <span className={`text-[14px] ${a.risk === "high" ? "text-crit" : "text-t2"}`}>{a.risk} risk</span>
           </div>
-          <div className="text-[11px] text-t1">{a.params}</div>
-          <div className="text-[11px] text-t2">{a.detail}</div>
+          <div className="text-[14px] text-t1">{a.params}</div>
+          <div className="text-[14px] text-t2">{a.detail}</div>
           <div className="mt-1.5 flex gap-2">
             <button onClick={() => decide(a.id, "approved")}
-              className="btn-ghost rounded px-2 py-0.5 text-[11px]">
+              className="btn-ghost rounded px-2 py-0.5 text-[14px]">
               Approve
             </button>
             <button onClick={() => decide(a.id, "rejected")}
-              className="btn-danger rounded px-2 py-0.5 text-[11px]">
+              className="btn-danger rounded px-2 py-0.5 text-[14px]">
               Reject
             </button>
           </div>

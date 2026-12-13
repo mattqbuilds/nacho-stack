@@ -10,14 +10,26 @@ const SYSTEM_PROMPT =
   "You are Rocky, the resident AI of this command deck, running 100% locally on the user's private hardware. " +
   "Answer concisely and directly. Plain text only — no markdown, no headers, no bullet symbols.";
 
+/** HH:MM:SS local clock for comms-terminal message timestamps. */
+function fmtClock(ts: number): string {
+  const d = new Date(ts);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
 export function ChatPanel({
   className = "",
   speaking,
   onSpeak,
+  expanded = false,
+  onToggleExpanded,
 }: {
   className?: string;
   speaking: boolean;
   onSpeak: (text: string) => Promise<void>;
+  /** Full-chat mode: App hides the face stage and gives this panel flex-1. */
+  expanded?: boolean;
+  onToggleExpanded?: () => void;
 }) {
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
@@ -121,11 +133,11 @@ export function ChatPanel({
   return (
     <section className={`hud-panel flex min-h-0 flex-col gap-2 p-3 ${className}`}>
       <header className="flex items-center justify-between gap-2">
-        <h2 className="panel-title">Chat · Local Link</h2>
+        <h2 className="panel-title truncate">Chat · Local Link</h2>
         <div className="flex items-center gap-2">
           {speaking && (
             <span
-              className="num pulse-soft text-[11px] font-bold"
+              className="t-status pulse-soft"
               style={{ color: "var(--color-magenta)", textShadow: "0 0 10px rgba(255,45,149,0.7)" }}
             >
               ● VOICE LIVE
@@ -134,7 +146,8 @@ export function ChatPanel({
           <button
             onClick={() => setAutoVoice((v) => !v)}
             title="Auto-speak every reply through Rocky XTTS"
-            className="num rounded border px-2 py-0.5 text-[11px] font-semibold transition-colors"
+            aria-pressed={autoVoice}
+            className="t-status rounded border px-2 py-0.5 transition-colors"
             style={{
               color: autoVoice ? "var(--color-cyan)" : "var(--color-t2)",
               borderColor: autoVoice ? "rgba(0,229,255,0.5)" : "var(--color-line)",
@@ -143,50 +156,73 @@ export function ChatPanel({
           >
             AUTO-VOICE {autoVoice ? "ON" : "OFF"}
           </button>
+          {onToggleExpanded && (
+            <button
+              onClick={onToggleExpanded}
+              title={expanded ? "Collapse to compact dock" : "Expand to full chat"}
+              aria-pressed={expanded}
+              data-testid="chat-expand-toggle"
+              className="t-status rounded border border-line px-2 py-0.5 text-t2 transition-colors hover:border-emerald/50 hover:text-emerald"
+            >
+              {expanded ? "⤡ COMPACT" : "⤢ FULL CHAT"}
+            </button>
+          )}
         </div>
       </header>
 
-      <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+      <div ref={listRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
         {msgs.length === 0 && (
-          <p className="text-[12px] leading-relaxed text-t2">
-            NO CHANNEL OPEN. Type below — replies stream live from the local model
-            (qwen4 · Strata :8080) and can be voiced through Rocky XTTS (:59720).
-            Enter sends · ♪ SPEAK replays a reply.
+          <p className="t-body">
+            NO CHANNEL OPEN — transmit below; replies stream from the local model and can be voiced through Rocky XTTS. Enter sends · ♪ SPEAK replays a reply.
           </p>
         )}
-        {msgs.map((m, i) => (
-          <div key={i}>
+        {msgs.map((m, i) => {
+          const isUser = m.role === "user";
+          const isLast = i === msgs.length - 1;
+          const streaming = busy && isLast && !isUser;
+          return (
+          <div
+            key={i}
+            className={`rounded-r-sm border-l-2 py-1 pl-2.5 ${
+              isUser
+                ? "border-cyan/70 bg-cyan/[0.045]"
+                : "border-magenta/70 bg-magenta/[0.045]"
+            }`}
+          >
             <div className="mb-0.5 flex items-center gap-2">
               <span
-                className="num text-[11px] font-bold tracking-[0.2em]"
+                className="t-status"
                 style={{
-                  color: m.role === "user" ? "var(--color-cyan)" : "var(--color-magenta)",
-                  textShadow: `0 0 8px ${m.role === "user" ? "rgba(0,229,255,0.5)" : "rgba(255,45,149,0.5)"}`,
+                  color: isUser ? "var(--color-cyan)" : "var(--color-magenta)",
+                  textShadow: `0 0 8px ${isUser ? "rgba(0,229,255,0.5)" : "rgba(255,45,149,0.5)"}`,
                 }}
               >
-                {m.role === "user" ? "▸ YOU" : "▸ ROCKY"}
+                {isUser ? "▸ YOU" : "▸ ROCKY"}
               </span>
-              {m.role === "assistant" && m.content.trim() && (
+              <span className="t-meta">{fmtClock(m.ts)}</span>
+              {!isUser && m.content.trim() && (
                 <button
                   onClick={() => onSpeak(m.content).catch(() => setErr("TTS link down — start the Rocky voice server"))}
-                  className="num text-[11px] text-t2 transition-colors hover:text-magenta"
+                  className="t-status text-t2 transition-colors hover:text-magenta"
                   title="Speak this reply"
                 >
                   ♪ SPEAK
                 </button>
               )}
             </div>
-            <div className="whitespace-pre-wrap text-[13px] leading-relaxed text-t0">
+            <div className="t-msg whitespace-pre-wrap">
               {m.content || (
-                <span className="num pulse-soft text-[12px] tracking-[0.25em] text-cyan">▒▒▒ RECEIVING ▒▒▒</span>
+                <span className="num pulse-soft text-[13px] tracking-[0.25em] text-cyan">▒▒▒ RECEIVING ▒▒▒</span>
               )}
+              {streaming && m.content.trim() && <span className="stream-cursor" aria-hidden="true">▌</span>}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {err && (
-        <div className="num rounded border border-crit/50 bg-crit/10 px-2 py-1 text-[11px] font-semibold text-crit">
+        <div className="t-status rounded border border-crit/50 bg-crit/10 px-2 py-1 text-crit">
           ⚠ {err}
         </div>
       )}
@@ -196,21 +232,21 @@ export function ChatPanel({
           e.preventDefault();
           void send();
         }}
-        className="flex items-center gap-2 rounded border border-line bg-bg2 px-2 py-1.5 focus-within:border-cyan/60"
+        className="flex items-center gap-2 rounded border border-line bg-bg2 px-2 py-1 focus-within:border-cyan/60"
       >
-        <span className="num text-[13px] font-bold text-cyan">▮</span>
+        <span className="num text-[14px] font-bold text-cyan">▮</span>
         <input
           ref={inputRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           disabled={busy}
           placeholder={busy ? "RECEIVING…" : "TRANSMIT TO ROCKY…"}
-          className="min-w-0 flex-1 bg-transparent text-[13px] text-t0 outline-none placeholder:text-t2"
+          className="min-w-0 flex-1 bg-transparent text-[14px] text-t0 outline-none placeholder:text-t2"
         />
         <button
           type="submit"
           disabled={busy || !input.trim()}
-          className="num rounded border border-cyan/50 bg-cyan/10 px-3 py-1 text-[11px] font-bold tracking-[0.15em] text-cyan shadow-[0_0_10px_rgba(0,229,255,0.25)] transition-opacity disabled:opacity-40"
+          className="t-status rounded border border-cyan/50 bg-cyan/10 px-3 py-1 text-cyan shadow-[0_0_10px_rgba(0,229,255,0.25)] transition-opacity disabled:opacity-40"
         >
           {busy ? "···" : "SEND"}
         </button>

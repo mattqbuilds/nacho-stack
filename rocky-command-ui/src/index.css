@@ -11,6 +11,8 @@
   /* Neon accents — restrained saturation, electric cyan dominant */
   --color-cyan: #00e5ff;
   --color-cyandim: #0090a8;
+  --color-emerald: #00ff9f;
+  --color-emeralddim: #00b877;
   --color-magenta: #ff2d95;
   --color-violet: #7c4dff;
   --color-cobalt: #2962ff;
@@ -44,8 +46,25 @@ body,
   background: var(--color-bg0);
   color: var(--color-t0);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 16px;
   overflow: hidden;
+}
+
+/* Large-display scaling — the layout is designed at ~1080p density with fixed
+   px rail widths. On 2K/4K monitors (28" 4K at 100% = 3840px viewport) text
+   becomes unreadable, so scale the whole UI up proportionally via CSS zoom.
+   Zoom goes on `html` (root), which in Chromium behaves like page zoom: the
+   layout viewport is divided by the zoom factor, so height:100% still fits and
+   nothing clips. Browser/OS zoom composes on top of this. */
+@media (min-width: 2200px) {
+  html {
+    zoom: 1.35;
+  }
+}
+@media (min-width: 3200px) {
+  html {
+    zoom: 1.8;
+  }
 }
 
 /* Noir vignette — dense night-city depth with faint city-haze blooms */
@@ -68,23 +87,23 @@ body,
     rgba(10, 12, 20, 0.78);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(0, 229, 255, 0.3);
-  border-top-color: rgba(0, 229, 255, 0.65);
+  border: 1px solid rgba(0, 255, 159, 0.18);
+  border-top-color: rgba(0, 255, 159, 0.4);
   border-radius: 12px;
   box-shadow:
-    inset 0 1px 0 rgba(0, 229, 255, 0.5),
-    inset 0 0 28px rgba(0, 229, 255, 0.07),
-    inset 0 -1px 0 rgba(0, 229, 255, 0.18),
-    0 0 26px rgba(0, 229, 255, 0.13),
+    inset 0 1px 0 rgba(0, 255, 159, 0.3),
+    inset 0 0 24px rgba(0, 255, 159, 0.05),
+    inset 0 -1px 0 rgba(0, 255, 159, 0.12),
+    0 0 16px rgba(0, 255, 159, 0.07),
     0 10px 28px rgba(0, 0, 0, 0.55);
   transition: border-color 250ms ease, box-shadow 250ms ease;
 }
 .hud-panel:hover {
-  border-color: rgba(0, 229, 255, 0.55);
+  border-color: rgba(0, 255, 159, 0.4);
   box-shadow:
-    inset 0 1px 0 rgba(0, 229, 255, 0.6),
-    inset 0 0 28px rgba(0, 229, 255, 0.08),
-    0 0 34px rgba(0, 229, 255, 0.22),
+    inset 0 1px 0 rgba(0, 255, 159, 0.4),
+    inset 0 0 24px rgba(0, 255, 159, 0.06),
+    0 0 22px rgba(0, 255, 159, 0.14),
     0 10px 28px rgba(0, 0, 0, 0.55);
 }
 /* Faint scanlines over glass; hover triggers a light-bleed sweep */
@@ -144,12 +163,12 @@ body,
 
 /* Headings — soft cyan with subtle glow; micro-labels uppercase + tracked */
 .panel-title {
-  font-size: 11px;
-  letter-spacing: 0.14em;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #cdf2ff;
-  font-weight: 600;
-  text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
+  color: var(--color-emerald);
+  text-shadow: 0 0 8px rgba(0, 255, 159, 0.4);
 }
 
 .neon-text {
@@ -178,6 +197,104 @@ body,
 .num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* ---- Typography scale (Phase 5) — one source of truth; do not pick
+   arbitrary sizes per panel. Colors stay semantic (t0/t1/t2/mute/cyan/…).
+   t-app      application wordmark     17px mono bold, wide tracking
+   t-panel    panel title             use .panel-title (emerald phosphor)
+   t-stat-lg  primary telemetry value 26px mono semibold, tabular
+   t-stat     telemetry value         20px mono semibold, tabular
+   t-label    field / status label    11px sans semibold, uppercase
+   t-body     descriptive text        13px sans
+   t-msg      chat message body       13.5px sans
+   t-meta     metadata / timestamps   11px mono, tabular
+   t-status   compact status label    11px mono semibold, uppercase
+   t-bar      bottom-bar value        14px mono semibold, tabular          */
+.t-app {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-t0);
+  text-shadow: 0 0 14px rgba(0, 255, 159, 0.35);
+}
+.t-stat-lg {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-t0);
+}
+.t-stat {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-t0);
+}
+.t-label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-mute);
+}
+.t-body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-t1);
+}
+.t-msg {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--color-t0);
+}
+.t-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-mute);
+}
+.t-status {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+.t-bar {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-t0);
+}
+
+/* ---- Hermes-desktop-style panel collapse (Phase 2) ----
+   grid-template-rows 1fr → 0fr gives a smooth height animation with no JS
+   measuring; the inner wrapper needs overflow:hidden + min-height:0.
+   Collapsed bodies get inert + aria-hidden from JS so their controls stay
+   out of the tab order. */
+.collapse-wrap {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-height: 0;
+  transition: grid-template-rows 240ms ease;
+}
+.collapse-wrap > .collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+.collapse-wrap[data-collapsed="true"] {
+  grid-template-rows: 0fr;
 }
 
 /* Critical alert shimmer, capped 1 Hz */
@@ -292,7 +409,7 @@ h1, h2, h3 { color: #dff4ff; text-shadow: 0 0 10px rgba(0, 229, 255, 0.22); }
 }
 .field-label {
   display: block;
-  font-size: 10px;
+  font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.18em;
   color: #79d7ee;
@@ -373,7 +490,47 @@ button:active { transform: scale(0.97); filter: brightness(1.15); }
 /* Accent links — soft outer glow on hover */
 a:hover, .accent-hover:hover { text-shadow: 0 0 8px currentColor; }
 
+/* Comms-terminal streaming cursor (blinking block after streamed text) */
+@keyframes stream-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.stream-cursor {
+  display: inline-block;
+  margin-left: 1px;
+  color: var(--color-magenta);
+  text-shadow: 0 0 6px rgba(255, 45, 149, 0.6);
+  animation: stream-blink 1s step-end infinite;
+}
+
+/* Rail edge tab — slim vertical handle riding the rail/stage boundary.
+   Collapsed state parks it flush against the screen edge so the face stage
+   gets the full viewport (portrait mode, e.g. Dell S2725QS 2160×3840). */
+.rail-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 76px;
+  border: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-bg2) 82%, transparent);
+  color: var(--color-t2);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: color 200ms, border-color 200ms, box-shadow 200ms;
+}
+.rail-tab:hover {
+  color: var(--color-cyan);
+  border-color: var(--color-cyan);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.35);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spinner-neon, .scan-bar::after, .pulse-success, .flash-error, .breathe,
   .hud-panel:hover::before { animation: none; }
+  .stream-cursor { animation: none; opacity: 1; }
+  .collapse-wrap { transition: none; }
+  aside[class*="transition-[width]"], .rail-tab { transition: none; }
 }

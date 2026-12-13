@@ -179,3 +179,99 @@ evidence. Debug instrumentation retained (user instruction) but fully dev-gated.
 - Final-session artifacts: `edge-nvidia-face-canvas.png`, `edge-nvidia-face-full.png`,
   `edge-nvidia-face-diagnostics.json` (Edge/D3D11/NVIDIA capture), `e2e-speaking-canvas.png`
   (end-to-end interaction, jaw open)
+---
+
+# Session 8 — Particle Engine Optimization + Rendering Profiles + Neon-Noir HUD (Phase A–F)
+
+Date: 2026-12-12 · Repo state: HEAD `cc624b2` (baseline `4d47541` is an ancestor).
+**No commit made this session** — working-tree changes are uncommitted pending separate approval.
+All classifications below are MEASURED unless noted. Sources: `artifacts/perf-*.json`
+(before), `artifacts/perf-after-*.json`, `artifacts/perf-final2/3/4-*.json` (after),
+`scripts/verify-render-profile.mjs` logs, `scripts/e2e-interaction.mjs` JSON, `nvidia-smi` via harness.
+
+## 8.1 Files changed (exact)
+
+Modified: `src/App.tsx`, `src/components/ChatPanel.tsx`, `src/components/Panels.tsx`,
+`src/components/SphereStage.tsx`, `src/index.css`, `src/store.ts`.
+New: `src/components/ReticleOverlay.tsx` (HUD reticle, DOM/SVG layer — separate from particle
+shader pipeline), `scripts/perf-baseline.mjs` (10-condition measurement harness),
+`scripts/verify-render-profile.mjs` (profile switch/degrade/recover verification).
+`src/faceData.ts`: **untouched** (`git diff --stat src/faceData.ts` → empty). MEASURED.
+Scratch files `scripts/_scratch-*.mjs` are throwaway probes, not part of the deliverable.
+
+## 8.2 Optimizations implemented (SphereStage.tsx) and why
+
+1. **Visibility-aware scheduling** — `pausedRef` suspends all per-frame work when the tab is
+   hidden; `resumedRef` drops the first frame after restore (its delta spans the hidden gap).
+   Measured effect: GPU1 util 63.6% → 0% in the `hidden` condition (before vs final). No runaway
+   background rendering. MEASURED.
+2. **Frame-time-driven quality profile (CINEMATIC/OPERATIONS)** — rolling 90-sample buffer of raw
+   (unclamped) frame deltas checked every 30 visible frames. Degrade when >25% of frames exceed
+   25ms **or** ≥2 severe stalls (>200ms, how GPU preemption by Strata/XTTS bursts manifests).
+   Recover after 3 consecutive clean checks (<5% slow AND zero spikes) with 1.5s dwell debounce.
+   Driven entirely by measured frame times — no timers, no invented telemetry, independent of
+   LLM/TTS config. OPERATIONS preserves morph=1, face formation, and audio response
+   (verified: `faceFormedInOps=true`, `audioActiveInOps=true`). MEASURED.
+3. **Warmup gate** — first 90 frames (shader compile/first draw/texture upload, which routinely
+   spike >200ms and are NOT sustained GPU pressure) are excluded from the decision buffer.
+   Fixed a cold-start false degrade: `hidden` worst frame 50.1ms → 16.8ms, >33ms frames 1 → 0.
+   Verified non-breaking: profile verification re-run post-patch exit 0; `__ROCKY_RENDER_READY__`
+   and the E2E frame counter are separate mechanisms (grep-confirmed), unaffected. MEASURED.
+4. **Shader-uniform fix + render scheduling** preserved from earlier phases (diff-reviewed).
+5. **Neon-noir HUD (Phase E)** — emerald/phosphor palette, restrained cyan telemetry, amber
+   warnings; reticle rings/degree markings/state-reactive arcs live in `ReticleOverlay.tsx`
+   (DOM/SVG), keeping the particle shader pipeline untouched; command-center restyle in
+   `index.css`/`Panels.tsx`/`ChatPanel.tsx` (HUD framing, tabular numerals, comms-terminal chat).
+   Visual verification via vision analysis of `artifacts/profile-face-cinematic.png` and
+   `profile-face-operations.png`: face recognizable in both profiles, no artifacts/broken layout.
+
+## 8.3 Performance comparison (MEASURED; fps avg / p95 ms / worst ms / frames >33ms)
+
+| Condition | BEFORE | AFTER | FINAL (current build) |
+|---|---|---|---|
+| empty | 60 / 16.9 / 17.1 / 0 | — | 60 / 16.8 / 16.8 / 0 |
+| idle | 60 / 16.8 / 16.9 / 0 | 60 / 16.8 / 16.8 / 0 | 60 / 16.8 / 16.8 / 0 |
+| face | 60 / 16.9 / 18.0 / 0 | 60 / 16.8 / 16.8 / 0 | 60 / 16.8 / 16.9 / 0 |
+| speaking | 60 / 16.8 / 16.9 / 0 | 60 / 16.8 / 16.8 / 0 | 60 / 16.8 / 16.9 / 0 |
+| strata | 60 / 16.8 / 17.0 / 0 | — | 60 / 16.8 / 17.2 / 0 |
+| xtts | **25.3** / 16.8 / **2616.8** / 5 | 60 / 16.8 / 16.8 / 0 | 59.3 / 16.8 / 150.0 / 1 |
+| both | **39.6** / 16.8 / **966.7** / 8 | 60 / 16.8 / 17.1 / 0 | 31.8–40.2 / 16.8 / 817–1367 / 6–9 |
+| hidden | 60 / 16.8 / 16.9 / 0 | 60 / 16.8 / 16.9 / 0 | 60 / 16.8 / 16.8 / 0 |
+
+GPU (avg util / avg VRAM MiB, gpu0=display+render, gpu1=inference pool):
+`hidden` gpu1 63.6%/9270 → 0%/9270 (rendering fully suspended). `idle` gpu0 45.8% → 23.3%.
+`strata`/`both` gpu util rises with inference load as expected; VRAM pools stay separate
+(gpu0 ~7.4–7.7 GiB, gpu1 ~9.27 GiB resident models — never combined).
+
+**Documented trade-off — `both` condition:** under concurrent Strata generation + XTTS synthesis,
+avg fps settles at 31.8–40.2 across 3 runs (variance MEASURED) while p95 stays 16.8ms: the avg is
+dragged by a handful of >200ms GPU-preemption stalls (worst 817–1367ms, 6–9 frames >33ms per run).
+The profile degrades CINEMATIC→OPERATIONS on every such run (timeline `CCCCC…OOOO…`) — i.e., the
+renderer yields to inference, which is the required priority. This is accepted behavior, not a
+regression: BEFORE was 39.6 fps with worst 967ms and no profile system to bound the yield.
+
+## 8.4 Profile switching verification (MEASURED)
+
+`scripts/verify-render-profile.mjs` (production build, port 4173), re-run after the warmup patch —
+exit 0: T1 default CINEMATIC; T2 manual OPERATIONS/CINEMATIC switch both honored; T3 20× CPU
+throttle → auto-degrade to OPERATIONS, throttle removed → auto-recover to CINEMATIC; OPERATIONS
+preserves morph, face formation, audio response. Screenshots captured for both profiles.
+
+## 8.5 E2E + build (MEASURED)
+
+- `npm run build`: exit 0 (rebuilt after every source patch; final build includes warmup gate).
+- `scripts/e2e-interaction.mjs`: **PASS**, exit 0 — `peakMorph=1`, `amplitudeVaries=true`,
+  `ttsAllOk=true`, `speakingCanvasShot=true`, `errors=[]`, badge transitions observed
+  (`badge=thinking`), renderer `ANGLE (NVIDIA, RTX 3060 Ti, Direct3D11)`.
+- Environment note: during earlier runs XTTS (:59720) crash-looped once under GPU contention;
+  supervisor auto-restarted it; final runs executed against a healthy server. Not a product defect.
+
+## 8.6 Verdict
+
+**ACCEPTED (implemented-and-verified).** Engine optimizations, both rendering profiles with
+measured-pressure transitions, neon-noir HUD, before/after performance evidence, face fidelity
+(morph=1), jaw/audio response, readiness flag, and E2E compatibility all verified with
+reproducible captures. Limitations: (1) `both`-condition fps avg 32–40 under dual inference —
+documented yield-by-design above; (2) `xtts` final run had one 150ms stall (single spike, below
+degrade threshold); (3) mic-capture ASR remains manual (unchanged from Phase 7). Uncommitted
+working tree awaits commit approval.

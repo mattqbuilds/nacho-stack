@@ -1,0 +1,152 @@
+import { useEffect, useRef, useState } from "react";
+import { useStore } from "../store";
+import { MissionPanel, ApprovalsPanel, ActivityStream, HardwarePanel, VoicePanel, VisionPanel } from "./Panels";
+
+/* ---- Portrait-mode operational navigation (Phase 1) -----------------------
+   On portrait desktop monitors the landscape three-column arrangement is
+   replaced by a vertical workspace: compact header, height-capped face
+   stage, bounded chat, this nav strip, compact footer. The rails are not
+   deleted — they are hidden via CSS (`portrait:hidden`) and their panels
+   remain mounted, so all state (uPlot charts, store data, collapse prefs)
+   survives. This strip opens the same panel components in a drawer; the
+   drawer reads from the shared zustand store, so state is identical.
+
+   Badges surface the numbers an operator must not have to hunt for:
+   pending approvals (crit when any is high risk) and unacked alerts. */
+
+type TabId = "mission" | "approvals" | "activity" | "hardware" | "voice" | "vision";
+
+const TABS: { id: TabId; label: string }[] = [
+  { id: "mission", label: "Mission" },
+  { id: "approvals", label: "Approvals" },
+  { id: "activity", label: "Activity" },
+  { id: "hardware", label: "Hardware" },
+  { id: "voice", label: "Voice" },
+  { id: "vision", label: "Vision" },
+];
+
+function PanelFor({ id }: { id: TabId }) {
+  switch (id) {
+    case "mission": return <MissionPanel />;
+    case "approvals": return <ApprovalsPanel />;
+    case "activity": return <ActivityStream />;
+    case "hardware": return <HardwarePanel />;
+    case "voice": return <VoicePanel />;
+    case "vision": return <VisionPanel />;
+  }
+}
+
+export function OpsNav() {
+  const [open, setOpen] = useState<TabId | null>(null);
+  const approvals = useStore((s) => s.approvals);
+  const alerts = useStore((s) => s.alerts);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const lastFocused = useRef<Element | null>(null);
+
+  const pending = approvals.filter((a) => a.status === "pending");
+  const highRisk = pending.filter((a) => a.risk === "high").length;
+  const unacked = alerts.filter((a) => !a.ack).length;
+
+  // Focus management + Escape-to-close for the drawer dialog.
+  useEffect(() => {
+    if (open) {
+      lastFocused.current = document.activeElement;
+      closeRef.current?.focus();
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") setOpen(null);
+      };
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }
+    if (lastFocused.current instanceof HTMLElement) lastFocused.current.focus();
+  }, [open]);
+
+  const badge = (id: TabId) => {
+    if (id === "approvals" && pending.length > 0) {
+      return (
+        <span
+          data-testid="opsnav-badge-approvals"
+          className={`ml-1 rounded px-1 text-[11px] font-bold ${
+            highRisk > 0 ? "bg-crit/25 text-crit" : "bg-warn/20 text-warn"
+          }`}
+        >
+          {pending.length}
+          {highRisk > 0 ? " ⚠" : ""}
+        </span>
+      );
+    }
+    if (id === "activity" && unacked > 0) {
+      return (
+        <span data-testid="opsnav-badge-alerts" className="ml-1 rounded bg-warn/20 px-1 text-[11px] font-bold text-warn">
+          {unacked}
+        </span>
+      );
+    }
+    return null;
+  };
+
+  return (
+    <>
+      {/* Tab strip — portrait only (App.tsx hides it in landscape) */}
+      <nav
+        aria-label="Operational panels"
+        data-testid="opsnav"
+        className="glass-bar hidden shrink-0 items-center gap-1 overflow-x-auto border-t border-line/40 px-2 py-1 portrait:flex"
+      >
+        <span className="t-label mr-1 hidden shrink-0 sm:inline">Ops</span>
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            data-testid={`opsnav-tab-${t.id}`}
+            aria-haspopup="dialog"
+            aria-expanded={open === t.id}
+            onClick={() => setOpen(t.id)}
+            className={`t-status shrink-0 rounded border px-2.5 py-1.5 transition-colors ${
+              open === t.id
+                ? "border-cyan/70 bg-cyan/15 text-cyan"
+                : "border-line/50 text-t2 hover:border-cyan/50 hover:text-t1"
+            }`}
+          >
+            {t.label.toUpperCase()}
+            {badge(t.id)}
+          </button>
+        ))}
+      </nav>
+
+      {/* Drawer — overlay so the face stage + chat stay mounted underneath
+          (no canvas remount, no state loss when returning to workspace) */}
+      {open && (
+        <div className="fixed inset-0 z-40 flex items-end justify-center portrait:flex" role="presentation">
+          <div
+            className="modal-scrim absolute inset-0"
+            onClick={() => setOpen(null)}
+            aria-hidden="true"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${open} panel`}
+            data-testid="opsnav-drawer"
+            className="modal-glass relative flex max-h-[72vh] w-full flex-col overflow-hidden rounded-t-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-line/40 px-4 py-2">
+              <span className="panel-title">{open} Ops</span>
+              <button
+                ref={closeRef}
+                data-testid="opsnav-close"
+                onClick={() => setOpen(null)}
+                aria-label="Close panel drawer"
+                className="btn-ghost rounded px-3 py-1 text-[14px]"
+              >
+                ✕ CLOSE
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+              <PanelFor id={open} />
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

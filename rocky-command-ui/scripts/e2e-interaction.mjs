@@ -124,18 +124,21 @@ try {
   const samples = [];
   const tB = Date.now();
   let peakMorph = 0;
+  let peakAmp = 0;
   let shotTaken = false;
   while (Date.now() - tB < 60000) {
     const [badge, diag] = await Promise.all([readBadge(), readDiag()]);
     if (diag) samples.push({ t: Date.now() - tB, badge, ...diag });
     if (diag) peakMorph = Math.max(peakMorph, diag.morph);
-    // Capture the speaking face mid-playback (morph fully up), not after decay.
-    if (!shotTaken && diag && diag.morph > 0.8) {
+    if (diag) peakAmp = Math.max(peakAmp, diag.amplitude ?? 0);
+    // Phase 3+: the face is the resting state, so morph no longer marks
+    // playback — capture mid-speech on the voice envelope instead.
+    if (!shotTaken && diag && (diag.amplitude ?? 0) > 0.15) {
       await page.locator("canvas").first().screenshot({ path: "artifacts/e2e-speaking-canvas.png" });
       shotTaken = true;
     }
-    // Playback ended once morph peaked and decayed back toward the sphere.
-    if (peakMorph > 0.5 && diag && diag.morph < 0.2) break;
+    // Playback ended once the envelope peaked and fell back to silence.
+    if (peakAmp > 0.25 && diag && (diag.amplitude ?? 0) < 0.03) break;
     await page.waitForTimeout(80);
   }
   const amps = samples.map((s) => s.amplitude ?? 0);
@@ -164,7 +167,7 @@ try {
     result.phaseB.ttsAllOk &&
     result.phaseB.ampNonZeroSamples > 3 &&
     result.phaseB.amplitudeVaries &&
-    peakMorph > 0.8;
+    peakMorph > 0.8 && peakAmp > 0.1;
   if (!bPass) exitCode = 1;
 
   await fs.mkdir("artifacts", { recursive: true });

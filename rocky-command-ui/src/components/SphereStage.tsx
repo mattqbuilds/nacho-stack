@@ -1,7 +1,7 @@
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { EffectComposer, Bloom, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useStore } from "../store";
 import {
@@ -160,9 +160,11 @@ const VERT = /* glsl */ `
 
     // Jaw: face particles below the mouth line drop with the voice envelope,
     // giving the mouth a visible open/close while Rocky talks.
+    // Phase 4: gain 0.17 → 0.22 so the open is unambiguous at dashboard size;
+    // aJaw weights ramp from the mouth line, so only jaw/chin particles move.
     float jaw = uAmp * aJaw * m;
     vec3 faceP = aFacePos + shimmer;
-    faceP.y -= jaw * 0.17;
+    faceP.y -= jaw * 0.22;
     faceP.z += jaw * 0.04;
 
     vec3 pos = mix(position, faceP, m);
@@ -202,6 +204,29 @@ function RockySphere() {
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     [],
   );
+  // ---- Phase D/E: visibility-aware scheduling + frame-time-driven quality profile ----
+  // pausedRef suspends ALL per-frame work while the tab is hidden (no runaway
+  // background rendering); resumedRef skips the first frame after restore, whose
+  // delta spans the hidden gap. frameBuf/profRef drive the measured-quality state
+  // machine in useFrame — degradation is responsive, recovery is sticky.
+  const pausedRef = useRef(false);
+  const resumedRef = useRef(false);
+  const frameBuf = useRef<number[]>([]);
+  const profRef = useRef({
+    profile: "cinematic" as "cinematic" | "operations",
+    lastSwitch: 0,
+    recovery: 0,
+  });
+  const frameNo = useRef(0);
+  useEffect(() => {
+    const onVis = () => {
+      const hidden = document.visibilityState === "hidden";
+      pausedRef.current = hidden;
+      if (!hidden) resumedRef.current = true;
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
   // Debug hooks: ?face=1 snaps to the face (screenshot/testing),
   // ?amp=0.9 forces the voice envelope (jaw verification),
   // ?morph=0.5 pins the transition for frame-accurate captures.
@@ -220,6 +245,9 @@ function RockySphere() {
     };
   }, []);
   const morph = useRef(debug.face ? 1 : debug.morph ?? 0);
+  // Phase 4: smoothed voice envelope feeding uAmp — keeps jaw motion
+  // continuous between AnalyserNode updates instead of stepping.
+  const ampSmooth = useRef(0);
   // Instrumentation surface for scripts/verify-rocky-render.mjs (dev only).
   useMemo(() => {
     if (!import.meta.env.DEV) return null;
@@ -250,15 +278,33 @@ function RockySphere() {
     const { agentState, audioAmp, ttsSpeaking, ttsAmp } = useStore.getState();
     const pts = points.current;
     if (!pts) return;
+    // Phase D: suspend all per-frame work while the tab is hidden — no runaway
+    // background rendering. Skip the first frame after restore: its delta spans
+    // the hidden gap and would jump the morph/spin.
+    if (pausedRef.current) return;
+    if (resumedRef.current) {
+      resumedRef.current = false;
+      return;
+    }
+    // Clamp delta so a single hitch can't teleport the morph or spin the cloud.
+    const d = Math.min(delta, 0.1);
     const t = performance.now() / 1000;
 
-    // Face morph — driven by real Rocky TTS playback (or the ?face debug
-    // param / ?morph pin), never by the mock agent-state script.
-    const faceOn = ttsSpeaking || debug.face;
-    const morphTarget = debug.morph ?? (faceOn ? 1 : 0);
-    morph.current += (morphTarget - morph.current) * Math.min(1, delta * 2.2);
+    // Face morph — Phase 3: FACE-UP is the resting state, so the dashboard is
+    // built around the recognizable face; the sphere is only the intro state
+    // the cloud assembles FROM on load (~2 s ease). Real TTS drives uAmp (the
+    // jaw) on top of the formed face — it no longer gates the morph. ?morph=N
+    // still pins the transition for frame-accurate captures; ?face=1 remains
+    // a harmless alias of the default.
+    const morphTarget = debug.morph ?? 1;
+    morph.current += (morphTarget - morph.current) * Math.min(1, d * 2.2);
     const m = morph.current;
-    const amp = debug.amp ?? (ttsSpeaking ? ttsAmp : audioAmp);
+    // Phase 4: jaw source = the real voice envelope only (mock audioAmp must
+    // never twitch the face), temporally smoothed so the AnalyserNode's 50 ms
+    // RMS steps don't flicker the jaw. Debug ?amp=N overrides both.
+    const ampRaw = debug.amp ?? (ttsSpeaking ? ttsAmp : 0);
+    ampSmooth.current += (ampRaw - ampSmooth.current) * Math.min(1, d * 10);
+    const amp = ampSmooth.current;
     // R3F clones the `uniforms` prop into the live material, so the memoized
     // object is only the initial seed — the renderer reads
     // matRef.current.uniforms. Write through the material ref (falling back to
@@ -299,7 +345,7 @@ function RockySphere() {
       agentState === "tool" ? 0.6 :
       agentState === "error" ? 1.6 :
       agentState === "warning" ? 0.3 : 0.15;
-    if (!reduced) pts.rotation.y += delta * speed * (1 - m);
+    if (!reduced) pts.rotation.y += d * speed * (1 - m);
     // While the face is up, ease yaw back to front-facing so Rocky looks
     // at the camera instead of showing his profile.
     if (m > 0.02) {
@@ -307,37 +353,95 @@ function RockySphere() {
       let yaw = pts.rotation.y % twoPi;
       if (yaw > Math.PI) yaw -= twoPi;
       else if (yaw < -Math.PI) yaw += twoPi;
-      pts.rotation.y -= yaw * Math.min(1, delta * 3) * m;
+      pts.rotation.y -= yaw * Math.min(1, d * 3) * m;
     }
 
     // Radial breathing per state + audio amplitude displacement (sphere).
-    const arr = pts.geometry.attributes.position.array as Float32Array;
-    for (let i = 0; i < COUNT; i++) {
-      const ix = i * 3;
-      const bx = base[ix], by = base[ix + 1], bz = base[ix + 2];
-      const len = Math.sqrt(bx * bx + by * by + bz * bz) || 1;
-      let r = len;
-      if (agentState === "speaking") {
-        r += audioAmp * 0.22 * Math.sin(t * 6 + by * 3);
-      } else if (agentState === "listening") {
-        r += 0.04 * Math.sin(t * 2 + bx * 2);
-      } else if (agentState === "thinking") {
-        r += 0.06 * Math.sin(t * 4 + bz * 5);
-      } else if (agentState === "error") {
-        r += 0.1 * Math.sin(t * 14 + i);
+    // Phase 3: the face is the resting state (m→1), and at m≈1 the shader
+    // ignores these sphere positions entirely — skip the 30k-point CPU rewrite
+    // + GPU upload once the face is fully formed.
+    if (m < 0.995) {
+      const arr = pts.geometry.attributes.position.array as Float32Array;
+      for (let i = 0; i < COUNT; i++) {
+        const ix = i * 3;
+        const bx = base[ix], by = base[ix + 1], bz = base[ix + 2];
+        const len = Math.sqrt(bx * bx + by * by + bz * bz) || 1;
+        let r = len;
+        if (agentState === "speaking") {
+          r += audioAmp * 0.22 * Math.sin(t * 6 + by * 3);
+        } else if (agentState === "listening") {
+          r += 0.04 * Math.sin(t * 2 + bx * 2);
+        } else if (agentState === "thinking") {
+          r += 0.06 * Math.sin(t * 4 + bz * 5);
+        } else if (agentState === "error") {
+          r += 0.1 * Math.sin(t * 14 + i);
+        }
+        const s = r / len;
+        arr[ix] = bx * s;
+        arr[ix + 1] = by * s;
+        arr[ix + 2] = bz * s;
       }
-      const s = r / len;
-      arr[ix] = bx * s;
-      arr[ix + 1] = by * s;
-      arr[ix + 2] = bz * s;
+      pts.geometry.attributes.position.needsUpdate = true;
     }
-    pts.geometry.attributes.position.needsUpdate = true;
 
     // Color lerp toward state color
     const target = new THREE.Color(STATE_COLOR[agentState]);
-    color.current.lerp(target, Math.min(1, delta * 3));
+    color.current.lerp(target, Math.min(1, d * 3));
     if (matRef.current) {
       (matRef.current.uniforms.uColor.value as THREE.Color).copy(color.current);
+    }
+
+    // ---- Phase E: frame-time-driven quality profile (measured, not timer-driven) ----
+    // Raw (unclamped) frame time is the pressure signal — the rendering-side
+    // manifestation of GPU contention. Checked every 30 visible frames. Degrade is
+    // responsive (>25% of frames <40fps → operations); recovery is sticky (~1.5s of
+    // clean frames required). DWELL only debounces flapping; the trigger is measured.
+    const buf = frameBuf.current;
+    frameNo.current += 1;
+    if (frameNo.current <= 90) {
+      // Warmup: cold-start frames (shader compile, first draw, texture upload)
+      // routinely spike >200ms and are NOT GPU pressure — keep them out of the
+      // decision buffer entirely. Profile block is the last statement of this
+      // useFrame, so the early return skips nothing else.
+      return;
+    }
+    buf.push(delta * 1000);
+    if (buf.length > 90) buf.shift();
+    if (frameNo.current % 30 === 0 && buf.length >= 30) {
+      const SLOW_MS = 25; // a frame slower than ~40 fps
+      const SPIKE_MS = 200; // severe stall — compositor/GPU preemption under inference bursts
+      let slow = 0;
+      let spikes = 0;
+      for (let i = 0; i < buf.length; i++) {
+        if (buf[i] > SLOW_MS) slow++;
+        if (buf[i] > SPIKE_MS) spikes++;
+      }
+      const slowRatio = slow / buf.length;
+      const st = profRef.current;
+      const now = performance.now();
+      const DWELL_MS = 1500;
+      if (st.profile === "cinematic") {
+        // Sustained pressure OR severe-stall spikes both degrade (both are measured
+        // frame times; spikes are how GPU preemption by Strata/XTTS bursts manifests
+        // even when the median frame stays at 60fps pacing).
+        if ((slowRatio > 0.25 || spikes >= 2) && now - st.lastSwitch > DWELL_MS) {
+          st.profile = "operations";
+          st.lastSwitch = now;
+          st.recovery = 0;
+          useStore.getState().setRenderProfile("operations");
+        }
+      } else if (now - st.lastSwitch > DWELL_MS) {
+        // Recovery is strict: 3 consecutive clean-ish checks AND no severe stalls
+        // in the window — prevents flapping back into CINEMATIC while GPU
+        // preemption spikes persist under inference load.
+        st.recovery = slowRatio < 0.05 && spikes === 0 ? st.recovery + 1 : 0;
+        if (st.recovery >= 3) {
+          st.profile = "cinematic";
+          st.lastSwitch = now;
+          st.recovery = 0;
+          useStore.getState().setRenderProfile("cinematic");
+        }
+      }
     }
   });
 
@@ -370,12 +474,29 @@ function RockySphere() {
 export default function SphereStage() {
   const agentState = useStore((s) => s.agentState);
   const ttsSpeaking = useStore((s) => s.ttsSpeaking);
+  const renderProfile = useStore((s) => s.renderProfile);
   const shown: AgentState = ttsSpeaking ? "speaking" : agentState;
+  const cinematic = renderProfile === "cinematic";
+  // Dev-only test hook (stripped from production by the DEV gate, consistent with
+  // the __ROCKY_RENDER__ surface): lets scripts/ exercise the Operations rendering
+  // path deterministically instead of waiting for measured GPU pressure to trip it.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as any).__ROCKY_SET_PROFILE__ = (p: "cinematic" | "operations") =>
+      useStore.getState().setRenderProfile(p);
+    return () => {
+      delete (window as any).__ROCKY_SET_PROFILE__;
+    };
+  }, []);
   return (
     <div className="relative h-full w-full">
       <Canvas
-        camera={{ position: [0, 0, 3.2], fov: 50 }}
-        dpr={[1, 2]}
+        // Phase 3: slightly tighter framing so the face holds ~3/4 of the
+        // stage height at dashboard size (was 3.2 — the face read small).
+        camera={{ position: [0, 0, 2.9], fov: 50 }}
+        // Operations profile renders at 1x (no supersampling) to cut fragment
+        // workload under GPU pressure; Cinematic keeps the full [1,2] range.
+        dpr={cinematic ? [1, 2] : [1, 1]}
         gl={{ antialias: false }}
         onCreated={({ gl }) => {
           if (import.meta.env.DEV) {
@@ -387,24 +508,43 @@ export default function SphereStage() {
       >
         <color attach="background" args={["#030308"]} />
         <RockySphere />
-        <EffectComposer>
-          <Bloom
-            intensity={0.7}
-            luminanceThreshold={0.4}
-            luminanceSmoothing={0.25}
-            mipmapBlur
-          />
-          {/* Roll off HDR additive accumulation instead of clipping to white:
-              keeps dense cores blue/cyan rather than blown-out 255,255,255. */}
-          <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-        </EffectComposer>
+        {cinematic ? (
+          <EffectComposer key="cinematic">
+            <Bloom
+              intensity={0.7}
+              luminanceThreshold={0.4}
+              luminanceSmoothing={0.25}
+              mipmapBlur
+            />
+            {/* Roll off HDR additive accumulation instead of clipping to white:
+                keeps dense cores blue/cyan rather than blown-out 255,255,255. */}
+            <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+          </EffectComposer>
+        ) : (
+          // Operations: drop the Bloom pass (the dominant post-process cost).
+          // Particles still glow via their own additive shader; face recognition,
+          // morph, jaw displacement and audio response are fully preserved.
+          <EffectComposer key="operations">
+            <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+          </EffectComposer>
+        )}
       </Canvas>
       <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2">
         <span
-          className="num rounded border border-line bg-bg1/80 px-3 py-1 text-[11px] uppercase tracking-widest neon-text"
+          className="num rounded border border-line bg-bg1/80 px-3 py-1 text-[14px] uppercase tracking-widest neon-text"
           style={{ color: STATE_COLOR[shown] }}
         >
           {shown}
+        </span>
+      </div>
+      {/* Rendering quality profile (driven by measured frame time, not a timer). */}
+      <div className="pointer-events-none absolute right-3 top-3">
+        <span
+          data-testid="render-profile"
+          className="num rounded border border-line bg-bg1/80 px-2 py-0.5 text-[11px] uppercase tracking-widest"
+          style={{ color: cinematic ? "#00ff9f" : "#ff9e00" }}
+        >
+          {cinematic ? "CINEMATIC" : "OPERATIONS"}
         </span>
       </div>
     </div>

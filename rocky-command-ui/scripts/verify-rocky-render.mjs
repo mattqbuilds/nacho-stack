@@ -12,7 +12,8 @@ const baseUrl = process.env.ROCKY_UI_URL || "http://127.0.0.1:5173";
 const mode = process.argv[2] || "face";
 
 const QUERY = {
-  sphere: "",
+  // Phase 3: face-up is the default resting state — sphere mode must pin morph=0.
+  sphere: "?morph=0",
   mid: "?morph=0.5",
   face: "?morph=1&amp=0",
   amp1: "?morph=1&amp=1.0",
