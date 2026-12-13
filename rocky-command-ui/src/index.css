@@ -576,6 +576,13 @@ a:hover, .accent-hover:hover { text-shadow: 0 0 8px currentColor; }
   border-color: var(--color-cyan);
   box-shadow: 0 0 12px rgba(0, 229, 255, 0.35);
 }
+/* Tailwind v4 puts utilities in @layer; unlayered rules above always win,
+   so the `portrait:hidden` class on the rail tabs was being overridden by
+   `.rail-tab { display: flex }` and the handles leaked over the stage in
+   portrait. Hide them here, unlayered, where they actually take effect. */
+@media (orientation: portrait) {
+  .rail-tab { display: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .spinner-neon, .scan-bar::after, .pulse-success, .flash-error, .breathe,

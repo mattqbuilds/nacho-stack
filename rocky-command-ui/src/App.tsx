@@ -285,22 +285,22 @@ export default function App() {
             expandable to full-chat mode on demand (face stage yields then). */}
         <main className="flex min-w-0 flex-1 flex-col gap-3 p-3">
           {!chatFull && (
-            /* Portrait: the face stage is height-capped (~half the viewport)
-               so it never dominates the screen; camera framing/proportions
-               are untouched — R3F resizes the canvas, fov/z stay fixed. */
-            <div className="relative min-h-0 flex-1 portrait:max-h-[50vh]">
+            /* Landscape: the face stage takes all remaining space above the
+               compact chat dock. Portrait: the stage fills everything above
+               the (halved, fixed-height) chat dock — no cap needed since the
+               chat no longer flex-grows. */
+            <div className="relative min-h-0 flex-1">
               <SphereStage />
             </div>
           )}
           <ChatPanel
             className={chatFull
               ? "min-h-0 flex-1"
-              /* Portrait: stage is capped at 50vh; chat must claim ALL the
-                 remaining height (flex-1, no max-h) or a dead band opens
-                 between chat and the footer. Chat's message log is itself a
-                 min-h-0 overflow-y-auto flex child, so it stays bounded and
-                 self-scrolling at any viewport height. */
-              : "h-[210px] shrink-0 2xl:h-[250px] portrait:h-auto portrait:min-h-[200px] portrait:flex-1"}
+              /* Portrait: ~22vh fixed dock (half of the old flex-1 size) with
+                 min/max guards; the message log inside is a min-h-0
+                 overflow-y-auto flex child so it scrolls at any height. The
+                 freed space goes to the face stage above — no dead band. */
+              : "h-[210px] shrink-0 2xl:h-[250px] portrait:h-[22vh] portrait:min-h-[150px] portrait:shrink-0"}
             speaking={speaking}
             onSpeak={speak}
             expanded={chatFull}

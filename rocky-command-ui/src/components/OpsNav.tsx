@@ -91,7 +91,7 @@ export function OpsNav() {
       <nav
         aria-label="Operational panels"
         data-testid="opsnav"
-        className="glass-bar hidden shrink-0 items-center gap-1 overflow-x-auto border-t border-line/40 px-2 py-1 portrait:flex"
+        className="glass-bar relative z-50 hidden shrink-0 items-center gap-1 overflow-x-auto border-t border-line/40 px-2 py-1 portrait:flex"
       >
         <span className="t-label mr-1 hidden shrink-0 sm:inline">Ops</span>
         {TABS.map((t) => (
@@ -100,7 +100,7 @@ export function OpsNav() {
             data-testid={`opsnav-tab-${t.id}`}
             aria-haspopup="dialog"
             aria-expanded={open === t.id}
-            onClick={() => setOpen(t.id)}
+            onClick={() => setOpen((prev) => (prev === t.id ? null : t.id))}
             className={`t-status shrink-0 rounded border px-2.5 py-1.5 transition-colors ${
               open === t.id
                 ? "border-cyan/70 bg-cyan/15 text-cyan"

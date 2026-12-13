@@ -65,7 +65,7 @@ export function Panel({
   // (flex-1/min-h-0) but keep visual modifiers like hud-panel--magenta.
   const shown = collapsed ? className.replace(/\bflex-1\b|\bmin-h-0\b/g, "").trim() : className;
   return (
-    <section className={`hud-panel flex flex-col p-3 ${collapsed ? "" : "gap-2"} ${shown}`}>
+    <section className={`hud-panel flex flex-col p-2 ${collapsed ? "" : "gap-1"} ${shown}`}>
       <header
         role="button"
         tabIndex={0}
@@ -97,7 +97,7 @@ export function Panel({
           the tab order and the a11y tree. */}
       <div className="collapse-wrap min-h-0 flex-1" data-collapsed={collapsed}>
         <div
-          className="collapse-inner flex min-h-0 flex-col gap-2"
+          className="collapse-inner flex min-h-0 flex-col gap-1"
           aria-hidden={collapsed}
           inert={collapsed}
         >
@@ -109,15 +109,18 @@ export function Panel({
 }
 
 function Stat({ label, value, unit, warn }: { label: string; value: string | number; unit?: string; warn?: boolean }) {
+  // Compact single-row stat: label + value share one baseline. The old
+  // two-row stack (label over an 18px value) pushed the right rail past the
+  // viewport bottom at 1080p; inlining halves row height, glow colours kept.
   return (
-    <div className="flex flex-col">
-      <span className="text-[14px] uppercase tracking-[0.14em] text-t2">{label}</span>
+    <div className="flex min-w-0 items-baseline gap-1.5">
+      <span className="shrink-0 text-[11px] uppercase tracking-[0.06em] text-t2">{label}</span>
       <span
-        className={`num text-[22px] font-bold ${warn ? "text-warn" : "text-t0"}`}
-        style={{ textShadow: warn ? "0 0 12px rgba(255,179,0,0.7)" : "0 0 12px rgba(0,229,255,0.55)" }}
+        className={`num truncate text-[15px] font-bold ${warn ? "text-warn" : "text-t0"}`}
+        style={{ textShadow: warn ? "0 0 10px rgba(255,179,0,0.7)" : "0 0 10px rgba(0,229,255,0.55)" }}
       >
         {value}
-        {unit && <span className="ml-1 text-[14px] font-normal text-t2">{unit}</span>}
+        {unit && <span className="ml-0.5 text-[12px] font-normal text-t2">{unit}</span>}
       </span>
     </div>
   );
@@ -125,7 +128,7 @@ function Stat({ label, value, unit, warn }: { label: string; value: string | num
 
 /* ---------- uPlot mini chart ---------- */
 
-function MiniChart({ data, color, height = 68 }: { data: number[]; color: string; height?: number }) {
+function MiniChart({ data, color, height = 30 }: { data: number[]; color: string; height?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<uPlot | null>(null);
 
@@ -174,8 +177,8 @@ export function LLMPanel() {
   const pct = ((llm.contextUsed / llm.contextMax) * 100).toFixed(1);
   return (
     <Panel title="LLM Telemetry" fresh="MOCK" ts={llm.ts}>
-      <div className="grid grid-cols-3 gap-2">
-        <Stat label="Gen" value={llm.genTokS.toFixed(1)} unit="tok/s" />
+      <div className="grid grid-cols-3 gap-x-2 gap-y-0.5">
+        <Stat label="Gen" value={llm ? llm.genTokS.toFixed(1) : "—"} unit="tok/s" />
         <Stat label="Prefill" value={llm.prefillTokS.toFixed(0)} unit="tok/s" />
         <Stat label="TTFT" value={llm.ttft ? llm.ttft.toFixed(2) : "—"} unit="s" />
         <Stat label="Prompt" value={llm.promptTokens || "—"} unit="tok" />
@@ -183,7 +186,7 @@ export function LLMPanel() {
         <Stat label="Errors" value={llm.errors} warn={llm.errors > 0} />
       </div>
       <div>
-        <div className="mb-1 flex justify-between text-[14px] text-t2">
+        <div className="mb-0.5 flex justify-between text-[14px] text-t2">
           <span>Context {llm.contextUsed.toLocaleString()} / {llm.contextMax.toLocaleString()} ({pct}%)</span>
           <span>KV {llm.kvUsedPct.toFixed(0)}%</span>
         </div>
@@ -207,18 +210,18 @@ export function HardwarePanel() {
   return (
     <Panel title="Hardware" fresh="MOCK" ts={gpus[0]?.ts}>
       {gpus.map((g) => (
-        <div key={g.name} className="rounded border border-line bg-bg2 p-2">
-          <div className="mb-1 flex items-center justify-between">
+        <div className="rounded-md border border-line/70 bg-bg2/60 p-1.5">
+          <div className="mb-0.5 flex items-center justify-between gap-2">
             <span className="text-[14px] font-semibold text-t1">{g.name}</span>
             {g.throttle && <span className="text-[14px] text-crit">{g.throttle}</span>}
           </div>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
             <Stat label="VRAM" value={`${g.vramUsedGb.toFixed(1)}/${g.vramTotalGb}`} unit="GB" />
             <Stat label="Util" value={g.util.toFixed(0)} unit="%" />
             <Stat label="Temp" value={g.temp} unit="°C" warn={g.temp > 75} />
             <Stat label="Power" value={g.power} unit="W" />
           </div>
-          <MiniChart data={g.utilHist} color="#00ff9f" height={36} />
+          <MiniChart data={g.utilHist} color="#00ff9f" height={16} />
         </div>
       ))}
       <div className="grid grid-cols-3 gap-2 text-[14px] text-t1">
@@ -276,8 +279,8 @@ export function VoicePanel() {
   const ampHist = useStore((s) => s.ampHist);
   return (
     <Panel title="Voice Ops" fresh="MOCK" ts={v.ts} className="hud-panel--magenta">
-      <div className="grid grid-cols-3 gap-2">
-        <Stat label="TTFA" value={v.ttfa ? v.ttfa.toFixed(1) : "—"} unit="s" />
+      <div className="grid grid-cols-3 gap-x-2 gap-y-0.5">
+        <Stat label="TTFA" value={v.ttfa ? v.ttfa.toFixed(2) : "—"} unit="s" />
         <Stat label="Synth" value={v.synthMs ? (v.synthMs / 1000).toFixed(1) : "—"} unit="s" />
         <Stat label="RTF" value={v.rtf || "—"} />
         <Stat label="Audio" value={v.audioS ? v.audioS.toFixed(0) : "—"} unit="s" />
@@ -286,13 +289,13 @@ export function VoicePanel() {
       </div>
       <div className="text-[14px] text-t1">
         {v.ttsEngine} · playback: <span className={v.playback === "playing" ? "text-ok" : "text-t2"}>{v.playback}</span>
+        <span className="text-crit"> · mic: UNAVAILABLE</span>
       </div>
-      <div className="flex h-8 items-end gap-px">
+      <div className="flex h-4 items-end gap-px">
         {ampHist.map((a, i) => (
           <div key={i} className="flex-1 rounded-sm bg-cyan/70 shadow-[0_0_5px_rgba(0,229,255,0.35)]" style={{ height: `${Math.max(2, a * 100)}%` }} />
         ))}
       </div>
-      <div className="text-[14px] text-crit">Mic state: UNAVAILABLE — no probe in Phase 1</div>
     </Panel>
   );
 }
@@ -304,17 +307,17 @@ export function VisionPanel() {
   const staleMin = v.lastCaptureTs ? Math.round((Date.now() - v.lastCaptureTs) / 60000) : null;
   return (
     <Panel title="Vision Ops" fresh={v.stale ? "STALE" : "MOCK"} ts={v.ts}>
-      <div className="flex h-20 items-center justify-center rounded border border-dashed border-line bg-bg2 text-[14px] text-t2">
+      <div className="flex h-8 items-center justify-center rounded border border-dashed border-line bg-bg2 text-[14px] text-t2">
         No screenshot in Phase 1 mock
       </div>
-      <div className="grid grid-cols-2 gap-1 text-[14px]">
-        <span className="text-t2">Service</span><span className="text-t1">{v.service}</span>
-        <span className="text-t2">Capture</span><span className="text-t1">{v.captureMs} ms</span>
-        <span className="text-t2">Inference</span><span className="text-t1">{(v.inferMs! / 1000).toFixed(1)} s</span>
-        <span className="text-t2">Watching</span><span className={v.watching ? "text-ok" : "text-t2"}>{v.watching ? "yes" : "no"}</span>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[14px]">
+        <span className="truncate text-t2">Service <span className="text-t1">{v.service}</span></span>
+        <span className="truncate text-t2">Capture <span className="text-t1">{v.captureMs} ms</span></span>
+        <span className="truncate text-t2">Inference <span className="text-t1">{(v.inferMs! / 1000).toFixed(1)} s</span></span>
+        <span className="truncate text-t2">Watching <span className={v.watching ? "text-ok" : "text-t2"}>{v.watching ? "yes" : "no"}</span></span>
       </div>
       {v.stale && staleMin !== null && (
-        <div className="rounded border border-warn/40 bg-warn/10 px-2 py-1 text-[14px] text-warn">
+        <div className="rounded border border-warn/40 bg-warn/10 px-2 py-0.5 text-[14px] text-warn">
           ⚠ Observation stale — {staleMin} min old
         </div>
       )}
