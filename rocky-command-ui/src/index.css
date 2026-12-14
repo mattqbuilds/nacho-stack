@@ -488,6 +488,22 @@ button:active { transform: scale(0.97); filter: brightness(1.15); }
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
 }
+
+/* NN-14: ops-drawer scrim — bottom-weighted gradient, no blur over the stage.
+   The treatment plan requires the face to stay the clear hero even with a
+   panel open: darkness concentrates behind the drawer, the stage above it
+   stays unblurred and undimmed (the camera pan lifts the face out from
+   under the slab). */
+.opsnav-scrim {
+  background: linear-gradient(
+    to top,
+    rgba(2, 4, 10, 0.78) 0%,
+    rgba(2, 4, 10, 0.62) 38%,
+    rgba(2, 4, 10, 0.28) 62%,
+    rgba(2, 4, 10, 0.06) 82%,
+    transparent 100%
+  );
+}
 .modal-glass {
   background: rgba(8, 10, 18, 0.88);
   backdrop-filter: blur(24px);
@@ -547,8 +563,38 @@ button:active { transform: scale(0.97); filter: brightness(1.15); }
   background-size: auto, auto, 250% 250%;
   animation: crt-drift 14s linear infinite;
 }
+/* NN-11: film grain — SVG fractal-noise tile in overlay blend, jittered in
+   stepped frames so it reads as analog noise rather than a static texture.
+   Kept on a pseudo-element so the scanline/vignette stack above is untouched
+   and the grain gets its own (cheap, composited) animation channel. */
+.stage-film::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.07'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+  opacity: 0.35;
+  mix-blend-mode: overlay;
+  animation: grain 0.4s steps(2) infinite;
+}
+@keyframes grain {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-1%, 1%); }
+  50% { transform: translate(1%, -1%); }
+  75% { transform: translate(-1%, -1%); }
+}
+/* NN-13: MOCK badge — warning-red emission per the treatment plan, replacing
+   the subdued violet prototype chip. Same geometry, hotter semantics. */
+.badge-mock {
+  background: rgba(255, 60, 40, 0.15);
+  border: 1px solid rgba(255, 80, 60, 0.5);
+  color: #ff6b5a;
+  text-shadow: 0 0 6px rgba(255, 80, 60, 0.5);
+}
 @media (prefers-reduced-motion: reduce) {
   .stage-film { animation: none; }
+  .stage-film::after { animation: none; }
 }
 
 /* Loading — thin rotating neon ring */

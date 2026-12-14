@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { EffectComposer, Bloom, ToneMapping } from "@react-three/postprocessing";
+import { EffectComposer, Bloom, ToneMapping, ChromaticAberration } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -182,6 +182,7 @@ const VERT = /* glsl */ `
 `;
 
 const FRAG = /* glsl */ `
+  uniform float uLum;
   varying float vBright;
   varying vec3 vTint;
   void main() {
@@ -192,7 +193,9 @@ const FRAG = /* glsl */ `
     // NN-2 (neon-noir pass): brighter emissive core + higher alpha so the face
     // reads as a dominant light source against the pure-black stage; the
     // NEUTRAL tone map rolls off the extra accumulation instead of clipping.
-    vec3 col = vTint * (0.72 + vBright * 0.85);
+    // NN-10: uLum scales the emissive-like output without shifting the cyan
+    // hue — the tint multiply keeps sampled colors faithful.
+    vec3 col = vTint * (0.72 + vBright * 0.85) * uLum;
     gl_FragColor = vec4(col, alpha * vBright * 0.9);
   }
 `;
@@ -232,10 +235,11 @@ function RockySphere() {
   }, []);
   // Debug hooks: ?face=1 snaps to the face (screenshot/testing),
   // ?amp=0.9 forces the voice envelope (jaw verification),
-  // ?morph=0.5 pins the transition for frame-accurate captures.
+  // ?morph=0.5 pins the transition for frame-accurate captures,
+  // ?idle=0 freezes NN-12 idle look-around/blink (deterministic captures).
   const debug = useMemo(() => {
     // Debug query params are test-only; production builds ignore them.
-    if (!import.meta.env.DEV) return { face: false, amp: null, morph: null };
+    if (!import.meta.env.DEV) return { face: false, amp: null, morph: null, idle: true };
     const q = new URLSearchParams(window.location.search);
     const raw = q.get("amp");
     const n = raw != null ? Number(raw) : NaN;
@@ -245,12 +249,22 @@ function RockySphere() {
       face: q.has("face"),
       amp: Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null,
       morph: Number.isFinite(nM) ? Math.min(1, Math.max(0, nM)) : null,
+      idle: q.get("idle") !== "0",
     };
   }, []);
   const morph = useRef(debug.face ? 1 : debug.morph ?? 0);
   // Phase 4: smoothed voice envelope feeding uAmp — keeps jaw motion
   // continuous between AnalyserNode updates instead of stepping.
   const ampSmooth = useRef(0);
+  // NN-12: wrapper group for whole-face idle micro-motion (look-around +
+  // blink). Kept separate from pts.rotation so the spin/yaw-ease logic above
+  // is untouched; the blink is a short Y squash on this group only.
+  const groupRef = useRef<THREE.Group>(null);
+  const lookTarget = useRef({ x: 0, y: 0 });
+  const lookCurrent = useRef({ x: 0, y: 0 });
+  const nextLook = useRef(0);
+  const blinkEnd = useRef(-1);
+  const nextBlink = useRef(0);
   // Instrumentation surface for scripts/verify-rocky-render.mjs (dev only).
   useMemo(() => {
     if (!import.meta.env.DEV) return null;
@@ -273,12 +287,17 @@ function RockySphere() {
       uMorph: { value: 0 },
       uAmp: { value: 0 },
       uTime: { value: 0 },
+      // NN-10: luminosity multiplier on the final particle color — CINEMATIC
+      // runs 1.6 for the hotter hologram; OPERATIONS returns it to 1.0 in the
+      // same branch that drops the Bloom pass. Lerped in useFrame so profile
+      // switches don't pop.
+      uLum: { value: 1 },
     }),
     [],
   );
 
   useFrame((state, delta) => {
-    const { agentState, audioAmp, ttsSpeaking, ttsAmp } = useStore.getState();
+    const { agentState, audioAmp, ttsSpeaking, ttsAmp, renderProfile } = useStore.getState();
     const pts = points.current;
     if (!pts) return;
     // Phase D: suspend all per-frame work while the tab is hidden — no runaway
@@ -316,6 +335,11 @@ function RockySphere() {
     u.uMorph.value = m;
     u.uTime.value = t;
     u.uAmp.value = amp;
+    // NN-10: luminosity — CINEMATIC runs the hologram hot (1.6); OPERATIONS
+    // returns it to 1.0 in the same profile branch that drops the Bloom pass.
+    // Lerped so a degrade/recover switch doesn't pop the face brightness.
+    const lumTarget = renderProfile === "cinematic" ? 1.6 : 1.0;
+    u.uLum.value += (lumTarget - u.uLum.value) * Math.min(1, d * 3);
 
     // Render instrumentation (see src/rocky-globals.d.ts). Explicitly dev-only:
     // the write side is gated at init and this read block is gated too, so the
@@ -394,6 +418,55 @@ function RockySphere() {
       (matRef.current.uniforms.uColor.value as THREE.Color).copy(color.current);
     }
 
+    // ---- NN-12: idle look-around + blink (whole-face micro-motion) ----
+    // Runs on a wrapper GROUP so the spin/yaw-ease, morph and the shader-side
+    // audio jaw (uAmp) stay on their own channels — zero interference by
+    // construction. Frozen while TTS is speaking, while the user is listening,
+    // during tool activity, and under prefers-reduced-motion. Amplitudes stay
+    // ≤ 0.18 rad per the treatment plan (pitch ≤ 0.10, yaw ≤ 0.16).
+    const g = groupRef.current;
+    if (g) {
+      const idleAllowed =
+        debug.idle && !reduced && !ttsSpeaking && m > 0.5 &&
+        agentState !== "tool" && agentState !== "listening";
+      if (idleAllowed) {
+        if (t >= nextLook.current) {
+          nextLook.current = t + 4 + Math.random() * 5; // new target every 4–9 s
+          lookTarget.current.x = (Math.random() * 2 - 1) * 0.1;
+          lookTarget.current.y = (Math.random() * 2 - 1) * 0.16;
+        }
+      } else {
+        // Ease back to front-facing rather than snapping.
+        lookTarget.current.x = 0;
+        lookTarget.current.y = 0;
+      }
+      const ease = Math.min(1, d * 1.5);
+      lookCurrent.current.x += (lookTarget.current.x - lookCurrent.current.x) * ease;
+      lookCurrent.current.y += (lookTarget.current.y - lookCurrent.current.y) * ease;
+      g.rotation.x = lookCurrent.current.x;
+      g.rotation.y = lookCurrent.current.y;
+
+      // Blink: whole-face Y squash (peak −4.5%) on a 3–7 s cadence, ~0.22 s
+      // long. The jaw lives in the vertex shader on uAmp — a different channel
+      // entirely, so a blink can never fight the audio-reactive jaw.
+      if (blinkEnd.current < 0 && idleAllowed && t >= nextBlink.current) {
+        blinkEnd.current = t + 0.22;
+        nextBlink.current = t + 3 + Math.random() * 4;
+      }
+      if (blinkEnd.current > 0) {
+        const remain = blinkEnd.current - t;
+        if (remain <= 0) {
+          blinkEnd.current = -1;
+          g.scale.y = 1;
+        } else {
+          const p = 1 - remain / 0.22; // 0 → 1 across the blink
+          g.scale.y = 1 - Math.sin(p * Math.PI) * 0.045;
+        }
+      } else {
+        g.scale.y = 1;
+      }
+    }
+
     // ---- Phase E: frame-time-driven quality profile (measured, not timer-driven) ----
     // Raw (unclamped) frame time is the pressure signal — the rendering-side
     // manifestation of GPU contention. Checked every 30 visible frames. Degrade is
@@ -449,6 +522,9 @@ function RockySphere() {
   });
 
   return (
+    // NN-12: wrapper group carries idle look-around + blink so those transforms
+    // never touch the points object's own rotation/scale channels.
+    <group ref={groupRef}>
     <points ref={points}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[cloud.positions, 3]} />
@@ -471,6 +547,7 @@ function RockySphere() {
         blending={THREE.AdditiveBlending}
       />
     </points>
+    </group>
   );
 }
 
@@ -542,13 +619,22 @@ export default function SphereStage() {
         <RockySphere />
         {cinematic ? (
           <EffectComposer key="cinematic">
-            {/* NN-2: hotter bloom (1.15 @ 0.25 threshold) — dense face cores
-                bloom hard against pure black, BR2049-style. */}
+            {/* NN-2/NN-9: hotter bloom (1.35 @ 0.15 threshold) — dense face cores
+                bloom hard against pure black, BR2049-style. OPERATIONS drops this
+                pass entirely (same branch as the uLum 1.6 → 1.0 fallback). */}
             <Bloom
-              intensity={1.15}
-              luminanceThreshold={0.25}
+              intensity={1.35}
+              luminanceThreshold={0.15}
               luminanceSmoothing={0.3}
               mipmapBlur
+            />
+            {/* NN-9: subtle radial chromatic aberration — neon-noir lens fringe
+                that strengthens toward the frame edge, classic BR2049/Altered
+                Carbon anamorphic signature. */}
+            <ChromaticAberration
+              offset={[0.0008, 0.0005]}
+              radialModulation
+              modulationOffset={0.35}
             />
             {/* Roll off HDR additive accumulation instead of clipping to white:
                 keeps dense cores blue/cyan rather than blown-out 255,255,255. */}

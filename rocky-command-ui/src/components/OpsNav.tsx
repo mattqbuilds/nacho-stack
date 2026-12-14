@@ -153,7 +153,7 @@ export function OpsNav() {
       {open && (
         <div className="fixed inset-0 z-40 flex items-end justify-center portrait:flex" role="presentation" style={{ paddingBottom: navH }}>
           <div
-            className="modal-scrim absolute inset-0"
+            className="opsnav-scrim absolute inset-0"
             onClick={() => setOpen(null)}
             aria-hidden="true"
           />

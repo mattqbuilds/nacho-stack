@@ -37,7 +37,7 @@ function TopBar() {
     <header className="glass-bar flex h-12 items-center gap-3 overflow-hidden px-4 portrait:gap-2">
       {/* Phase 5: wordmark on the shared type token (was an ad-hoc 19px). */}
       <span className="t-app shrink-0 whitespace-nowrap">ROCKY // COMMAND CENTER</span>
-      <span className="t-status shrink-0 whitespace-nowrap rounded border border-violet-400/50 bg-violet-400/10 px-2 py-0.5 text-violet-300">
+      <span className="t-status badge-mock shrink-0 whitespace-nowrap rounded px-2 py-0.5">
         <span className="portrait:hidden">MOCK DATA — Phase 1 prototype</span>
         <span className="hidden portrait:inline">MOCK · PROTO</span>
       </span>
