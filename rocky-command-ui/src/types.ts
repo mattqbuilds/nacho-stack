@@ -4,6 +4,7 @@ export type AgentState =
   | "thinking"
   | "speaking"
   | "tool"
+  | "waiting"
   | "warning"
   | "error";
 
@@ -51,6 +52,9 @@ export interface Approval {
   risk: "low" | "high";
   status: "pending" | "approved" | "rejected";
   detail: string;
+  /** Origin of the request. Only "live" approvals drive the face's waiting
+   *  state (IA-D2/D3) — seeded demo data must never fake agent attention. */
+  source?: "mock" | "live";
 }
 
 export interface MissionStep {

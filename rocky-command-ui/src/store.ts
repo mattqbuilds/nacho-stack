@@ -20,7 +20,7 @@ export interface CpuStat {
   ts: number;
 }
 
-interface AppState {
+export interface AppState {
   agentState: AgentState;
   audioAmp: number;
   /** True only while real Rocky TTS audio is playing (not the mock feed). */
@@ -47,6 +47,13 @@ interface AppState {
   /** NN-6: an Ops drawer is open — SphereStage pans the face up out from under it. */
   opsPanelOpen: boolean;
   setOpsPanelOpen: (open: boolean) => void;
+  /** Increment C real chat signals: streaming in flight / last chat error. */
+  chatBusy: boolean;
+  chatError: string | null;
+  setChatActivity: (busy: boolean, error?: string | null) => void;
+  /** Dev-only deterministic state override (test hook __ROCKY_SET_STATE__). */
+  stateOverride: AgentState | null;
+  setStateOverride: (s: AgentState | null) => void;
   decide: (id: string, decision: "approved" | "rejected") => void;
   ackAlert: (id: string) => void;
   setAuditOpen: (open: boolean) => void;
@@ -162,6 +169,7 @@ export const useStore = create<AppState>((set) => ({
       params: "rocky-tts (XTTS server, port 59720)",
       risk: "high",
       status: "pending",
+      source: "mock",
       detail: "Requested by mission TASK 07 · recovery path after synth timeout",
     },
     {
@@ -170,6 +178,7 @@ export const useStore = create<AppState>((set) => ({
       params: "C:\\AI\\nacho-stack\\docs\\rocky-command-center\\08-build-log.md",
       risk: "low",
       status: "pending",
+      source: "mock",
       detail: "Requested by mission TASK 07 · append build log",
     },
   ],
@@ -188,6 +197,11 @@ export const useStore = create<AppState>((set) => ({
   ],
   lastUpdate: t,
   auditOpen: false,
+  chatBusy: false,
+  chatError: null,
+  stateOverride: null,
+  setChatActivity: (busy, error = null) => set({ chatBusy: busy, chatError: error }),
+  setStateOverride: (s) => set({ stateOverride: s }),
   renderProfile: "cinematic",
   setRenderProfile: (p) => set({ renderProfile: p }),
   opsPanelOpen: false,
@@ -206,3 +220,17 @@ export const useStore = create<AppState>((set) => ({
     })),
   setAuditOpen: (open) => set({ auditOpen: open }),
 }));
+
+/** Increment C / IA-D2: the face state is DERIVED from real signals with a
+ *  fixed precedence — speaking > thinking > error > waiting > base state.
+ *  The mock demo cycle (base agentState, badged MOCK DATA in the TopBar) keeps
+ *  running, but real activity always wins. `waiting` counts only live-source
+ *  approvals so seeded demo data can never fake agent attention (IA-D3). */
+export function selectAgentState(s: AppState): AgentState {
+  if (s.stateOverride) return s.stateOverride;
+  if (s.ttsSpeaking) return "speaking";
+  if (s.chatBusy) return "thinking";
+  if (s.chatError) return "error";
+  if (s.approvals.some((a) => a.status === "pending" && a.source !== "mock")) return "waiting";
+  return s.agentState;
+}

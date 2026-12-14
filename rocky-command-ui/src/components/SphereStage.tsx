@@ -3,7 +3,7 @@ import { EffectComposer, Bloom, ToneMapping, ChromaticAberration } from "@react-
 import { ToneMappingMode } from "postprocessing";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { useStore } from "../store";
+import { useStore, selectAgentState } from "../store";
 import {
   FACE_COUNT,
   FACE_POS,
@@ -21,6 +21,7 @@ export const STATE_COLOR: Record<AgentState, string> = {
   thinking: "#b44dff",
   speaking: "#00ff9f",
   tool: "#ff9e00",
+  waiting: "#ffd23f",
   warning: "#ff6b1a",
   error: "#ff2957",
 };
@@ -168,7 +169,7 @@ const VERT = /* glsl */ `
     faceP.z += jaw * 0.04;
 
     vec3 pos = mix(position, faceP, m);
-    vBright = mix(aBright, aFaceBright, m);
+    float bRaw = mix(aBright, aFaceBright, m);
     // Match the reference's cool cyan palette: the sampled source colors are a
     // desaturated blue-white, which additive blending renders as neutral white.
     // Saturate them and push the hue toward blue so dense cores read cyan.
@@ -176,7 +177,17 @@ const VERT = /* glsl */ `
     vec3 graded = mix(vec3(fl), aFaceColor, 1.6) * vec3(0.68, 0.92, 1.22);
     vTint = mix(uColor, graded, m);
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
-    gl_PointSize = mix(aSize, aFaceSize, m) * uPixelRatio * (13.5 / -mv.z);
+    // CR-2a: volumetric depth cue — back-of-head particles fade toward the
+    // stage floor so the cloud reads as a lit volume with atmosphere between
+    // camera and far side, not a flat decal. mv.z is negative in front of the
+    // camera; the face spans ~±1.4 in z against a 2.9–4.1 camera distance.
+    float depthFade = smoothstep(-5.8, -2.6, mv.z);
+    vBright = bRaw * mix(0.5, 1.0, depthFade);
+    // CR-2b: size/brightness hierarchy — hot particles render slightly SMALLER
+    // so dense cores stay crisp cyan points instead of merging into white bokeh
+    // mush (the "sensor noise" read). Dim particles keep the soft blob weight.
+    float bNorm = clamp((vBright - 0.7) / 0.8, 0.0, 1.0);
+    gl_PointSize = mix(aSize, aFaceSize, m) * uPixelRatio * (13.5 / -mv.z) * mix(1.08, 0.84, bNorm);
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -190,12 +201,11 @@ const FRAG = /* glsl */ `
     float d = length(uv);
     float alpha = smoothstep(0.5, 0.0, d);
     alpha *= alpha;
-    // NN-2 (neon-noir pass): brighter emissive core + higher alpha so the face
-    // reads as a dominant light source against the pure-black stage; the
-    // NEUTRAL tone map rolls off the extra accumulation instead of clipping.
-    // NN-10: uLum scales the emissive-like output without shifting the cyan
-    // hue — the tint multiply keeps sampled colors faithful.
-    vec3 col = vTint * (0.72 + vBright * 0.85) * uLum;
+    // NN-2/CR-2c: emissive gain trimmed from (0.72 + 0.85·b) — with uLum 1.6 the
+    // old curve peaked at ~3.2× tint and additive stacking clipped dense cores
+    // to white. This holds the face as the dominant emitter while keeping the
+    // cyan hierarchy readable; NEUTRAL tone mapping rolls off what's left.
+    vec3 col = vTint * (0.58 + vBright * 0.62) * uLum;
     gl_FragColor = vec4(col, alpha * vBright * 0.9);
   }
 `;
@@ -297,7 +307,11 @@ function RockySphere() {
   );
 
   useFrame((state, delta) => {
-    const { agentState, audioAmp, ttsSpeaking, ttsAmp, renderProfile } = useStore.getState();
+    // Increment C / IA-D2: the face state is DERIVED (real signals override the
+    // badged demo cycle) — speaking > thinking > error > waiting > base state.
+    const snap = useStore.getState();
+    const { audioAmp, ttsSpeaking, ttsAmp, renderProfile } = snap;
+    const agentState = selectAgentState(snap);
     const pts = points.current;
     if (!pts) return;
     // Phase D: suspend all per-frame work while the tab is hidden — no runaway
@@ -371,7 +385,8 @@ function RockySphere() {
       agentState === "thinking" ? 0.9 :
       agentState === "tool" ? 0.6 :
       agentState === "error" ? 1.6 :
-      agentState === "warning" ? 0.3 : 0.15;
+      agentState === "warning" ? 0.3 :
+      agentState === "waiting" ? 0.22 : 0.15;
     if (!reduced) pts.rotation.y += d * speed * (1 - m);
     // While the face is up, ease yaw back to front-facing so Rocky looks
     // at the camera instead of showing his profile.
@@ -402,6 +417,9 @@ function RockySphere() {
           r += 0.06 * Math.sin(t * 4 + bz * 5);
         } else if (agentState === "error") {
           r += 0.1 * Math.sin(t * 14 + i);
+        } else if (agentState === "waiting") {
+          // Slow, patient pulse — Rocky is holding for a decision, not working.
+          r += 0.03 * Math.sin(t * 1.5);
         }
         const s = r / len;
         arr[ix] = bx * s;
@@ -428,7 +446,8 @@ function RockySphere() {
     if (g) {
       const idleAllowed =
         debug.idle && !reduced && !ttsSpeaking && m > 0.5 &&
-        agentState !== "tool" && agentState !== "listening";
+        agentState !== "tool" && agentState !== "listening" &&
+        agentState !== "waiting";
       if (idleAllowed) {
         if (t >= nextLook.current) {
           nextLook.current = t + 4 + Math.random() * 5; // new target every 4–9 s
@@ -552,13 +571,12 @@ function RockySphere() {
 }
 
 /* Aspect-aware camera fit: the face cloud measures x ∈ [-2.26, 2.60],
-   y ∈ [-1.42, 1.43] (99.5%: x ±2.1). At the default z=2.9/fov=50 the visible
-   half-width is tan(25°)·2.9·aspect ≈ 0.78·aspect — narrower than the face on
-   anything but wide landscape, so near-square portrait canvases crop the head.
-   Fit the camera so the face's horizontal extent always fits with a small
-   margin; this also lifts the vertical frame above the crown on narrow
-   canvases. fov stays 50 and framing proportions are preserved; standard
-   16:9 landscape still resolves to z=2.9 (2.25/(0.78·1.78) < 2.9). */
+   y ∈ [-1.42, 1.43] (99.5%: x ±2.1). CR-2: fit BOTH axes. The old horizontal-
+   only fit left a vertical half-extent of tan(25°)·2.9 ≈ 1.35 < 1.43, so the
+   crown touched (and on some canvases crossed) the top edge. FACE_HALF_H = 1.85
+   holds the head at ~77% of stage height with room for the bloom halo — the
+   brief's "breathing room, never cropped" — and the vertical term now binds on
+   portrait/near-square canvases where the face is width-fit. */
 function CameraFit() {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
@@ -571,7 +589,12 @@ function CameraFit() {
     const aspect = size.width / Math.max(1, size.height);
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     const FACE_HALF_W = 2.25; // horizontal spread incl. margin (measured from faceData)
-    const zDist = Math.max(2.9, FACE_HALF_W / (tanHalf * aspect));
+    const FACE_HALF_H = 1.85; // vertical spread incl. bloom-halo margin (~77% face fill)
+    const zDist = Math.max(
+      2.9,
+      FACE_HALF_W / (tanHalf * aspect),
+      FACE_HALF_H / tanHalf,
+    );
     cam.position.set(0, opsPanelOpen ? -0.28 : 0, zDist);
     cam.updateProjectionMatrix();
   }, [camera, size, opsPanelOpen]);
@@ -579,10 +602,9 @@ function CameraFit() {
 }
 
 export default function SphereStage() {
-  const agentState = useStore((s) => s.agentState);
-  const ttsSpeaking = useStore((s) => s.ttsSpeaking);
+  // IA-D2: badge + overlays render the DERIVED state, not the raw demo-cycle value.
+  const shown: AgentState = useStore(selectAgentState);
   const renderProfile = useStore((s) => s.renderProfile);
-  const shown: AgentState = ttsSpeaking ? "speaking" : agentState;
   const cinematic = renderProfile === "cinematic";
   // Dev-only test hook (stripped from production by the DEV gate, consistent with
   // the __ROCKY_RENDER__ surface): lets scripts/ exercise the Operations rendering
@@ -591,8 +613,12 @@ export default function SphereStage() {
     if (!import.meta.env.DEV) return;
     (window as any).__ROCKY_SET_PROFILE__ = (p: "cinematic" | "operations") =>
       useStore.getState().setRenderProfile(p);
+    // Increment C: deterministic state exercise for gates/screenshots (null = derive).
+    (window as any).__ROCKY_SET_STATE__ = (s: AgentState | null) =>
+      useStore.getState().setStateOverride(s);
     return () => {
       delete (window as any).__ROCKY_SET_PROFILE__;
+      delete (window as any).__ROCKY_SET_STATE__;
     };
   }, []);
   return (

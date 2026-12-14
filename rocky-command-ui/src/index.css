@@ -114,6 +114,20 @@ body::after {
   body::after { animation: none; }
 }
 
+/* CR-1: fine environmental grain over the whole console — static, very low
+   opacity, painted under the CRT veil. Texture, not noise; sells the
+   "projected light in a dark room" read without any animation cost. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23g)'/></svg>");
+  background-size: 160px 160px;
+}
+
 /* Holographic wordmark treatment lives with the .t-app typography rule
    further down (cascade order matters — a later `color` would win). */
 
@@ -142,11 +156,11 @@ body::after {
   border: 1px solid rgba(0, 255, 159, 0.18);
   border-top-color: rgba(0, 255, 159, 0.4);
   border-radius: 12px;
+  /* CR-1 glow discipline: resting panels get edge light + depth only —
+     the ambient emerald bloom belongs to hover (state), not the default. */
   box-shadow:
-    inset 0 1px 0 rgba(0, 255, 159, 0.3),
-    inset 0 0 24px rgba(0, 255, 159, 0.05),
-    inset 0 -1px 0 rgba(0, 255, 159, 0.12),
-    0 0 16px rgba(0, 255, 159, 0.07),
+    inset 0 1px 0 rgba(0, 255, 159, 0.22),
+    inset 0 -1px 0 rgba(0, 255, 159, 0.08),
     0 10px 28px rgba(0, 0, 0, 0.55);
   transition: border-color 250ms ease, box-shadow 250ms ease;
 }
@@ -154,8 +168,7 @@ body::after {
   border-color: rgba(0, 255, 159, 0.4);
   box-shadow:
     inset 0 1px 0 rgba(0, 255, 159, 0.4),
-    inset 0 0 24px rgba(0, 255, 159, 0.06),
-    0 0 22px rgba(0, 255, 159, 0.14),
+    0 0 18px rgba(0, 255, 159, 0.10),
     0 10px 28px rgba(0, 0, 0, 0.55);
 }
 /* Faint scanlines over glass; hover triggers a light-bleed sweep */
@@ -221,7 +234,7 @@ body::after {
   letter-spacing: var(--tracking-title);
   text-transform: uppercase;
   color: var(--color-emerald);
-  text-shadow: 0 0 8px rgba(0, 255, 159, 0.4);
+  text-shadow: 0 0 8px rgba(0, 255, 159, 0.22);
 }
 
 .neon-text {
@@ -233,8 +246,8 @@ body::after {
   background: linear-gradient(180deg, #1a1030, #0a0c12);
   border: 1px solid rgba(0, 229, 255, 0.4);
   color: #eaf6ff;
-  text-shadow: 0 0 6px rgba(0, 229, 255, 0.5);
-  box-shadow: 0 0 12px rgba(0, 229, 255, 0.15), inset 0 1px 0 rgba(0, 229, 255, 0.2);
+  text-shadow: 0 0 6px rgba(0, 229, 255, 0.25);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.10), inset 0 1px 0 rgba(0, 229, 255, 0.2);
   transition: box-shadow 250ms ease, border-color 250ms ease;
 }
 .btn-neon:hover {
@@ -280,7 +293,9 @@ body::after {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.45)) drop-shadow(0 0 22px rgba(255, 45, 149, 0.25));
+  /* CR-1 pass 2: single restrained halo — the face is the scene's only
+     strong emitter; the wordmark is a quiet brand mark, not a second hero. */
+  filter: drop-shadow(0 0 8px rgba(0, 229, 255, 0.22));
 }
 .t-stat-lg {
   font-family: var(--font-mono);
@@ -336,7 +351,8 @@ body::after {
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 6px rgba(0, 229, 255, 0.25);
+  /* CR-1: status labels no longer glow — the glow-dot beside them carries
+     state; tracked caps read clean without phosphor. */
 }
 .t-bar {
   font-family: var(--font-mono);
@@ -391,9 +407,8 @@ body::after {
 *::-webkit-scrollbar { width: 6px; height: 6px; }
 *::-webkit-scrollbar-track { background: transparent; }
 *::-webkit-scrollbar-thumb {
-  background: rgba(0, 229, 255, 0.35);
+  background: rgba(0, 229, 255, 0.22);
   border-radius: 3px;
-  box-shadow: 0 0 6px rgba(0, 229, 255, 0.4);
 }
 *::-webkit-scrollbar-thumb:hover { background: rgba(0, 229, 255, 0.6); }
 
@@ -404,23 +419,22 @@ body::after {
   background: rgba(8, 10, 16, 0.72);
   backdrop-filter: blur(18px) saturate(1.25);
   -webkit-backdrop-filter: blur(18px) saturate(1.25);
-  box-shadow: 0 1px 0 rgba(0, 229, 255, 0.3), 0 0 18px rgba(0, 229, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.45);
+  /* CR-1: edge light kept as a thin line; ambient cyan bloom removed. */
+  box-shadow: 0 1px 0 rgba(0, 229, 255, 0.18), 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 .glass-bar--top {
-  border-top: 1px solid rgba(0, 229, 255, 0.14);
-  box-shadow: 0 -1px 0 rgba(0, 229, 255, 0.08), 0 -8px 24px rgba(0, 0, 0, 0.45);
+  border-top: 1px solid rgba(0, 229, 255, 0.10);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
 }
 
 /* Neon dividers — fade from neon to transparent with soft glow */
 .divider-v {
   width: 1px;
-  background: linear-gradient(180deg, transparent, rgba(0, 229, 255, 0.35), transparent);
-  box-shadow: 0 0 6px rgba(0, 229, 255, 0.25);
+  background: linear-gradient(180deg, transparent, rgba(0, 229, 255, 0.18), transparent);
 }
 .divider-h {
   height: 1px;
-  background: linear-gradient(90deg, rgba(0, 229, 255, 0.4), transparent);
-  box-shadow: 0 0 6px rgba(0, 229, 255, 0.25);
+  background: linear-gradient(90deg, rgba(0, 229, 255, 0.22), transparent);
 }
 
 /* Glowing status dots — cyan online, magenta alert, amber warning */
@@ -431,7 +445,7 @@ body::after {
 h1, h2, h3 {
   font-family: var(--font-display);
   color: #dff4ff;
-  text-shadow: 0 0 10px rgba(0, 229, 255, 0.22);
+  /* CR-1: headings carry hierarchy through type weight, not glow. */
 }
 
 /* NN-15: buttons inherit the UI face — condensed machine lettering.
@@ -553,11 +567,10 @@ button:active { transform: scale(0.97); filter: brightness(1.15); }
   border: 1px solid rgba(0, 229, 255, 0.55);
   border-radius: 3px;
   box-shadow:
-    0 0 0 1px rgba(0, 229, 255, 0.18),
-    0 0 28px rgba(0, 229, 255, 0.28),
-    0 -6px 40px rgba(0, 229, 255, 0.14),
-    inset 0 1px 0 rgba(0, 229, 255, 0.5),
-    inset 0 0 44px rgba(0, 229, 255, 0.05);
+    0 0 0 1px rgba(0, 229, 255, 0.12),
+    0 -6px 32px rgba(0, 229, 255, 0.10),
+    inset 0 1px 0 rgba(0, 229, 255, 0.4),
+    inset 0 0 44px rgba(0, 229, 255, 0.04);
 }
 /* Corner emission ticks — etched-bracket read on the slab's top corners. */
 .holo-slab::before {

@@ -24,6 +24,7 @@ export function ChatPanel({
   onSpeak,
   expanded = false,
   onToggleExpanded,
+  onActiveChange,
 }: {
   className?: string;
   speaking: boolean;
@@ -31,19 +32,23 @@ export function ChatPanel({
   /** Full-chat mode: App hides the face stage and gives this panel flex-1. */
   expanded?: boolean;
   onToggleExpanded?: () => void;
+  /** Phase 3a: reports whether the channel carries traffic so App can keep
+      the idle dock compact and hand the freed portrait space to the face. */
+  onActiveChange?: (active: boolean) => void;
 }) {
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [autoVoice, setAutoVoice] = useState(true);
-  // D-2: the idle channel doubles as a dense standby readout (mission strip +
-  // step checklist + pending approvals) so the empty state is an ops surface,
-  // not a black rectangle.
-  const mission = useStore((s) => s.mission);
-  const approvals = useStore((s) => s.approvals);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Phase 3a: mission/approvals live in the rails, status ribbon and ops
+  // drawer — chat is purely the comms channel now.
+  useEffect(() => {
+    onActiveChange?.(msgs.length > 0 || busy);
+  }, [msgs.length, busy, onActiveChange]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -58,6 +63,8 @@ export function ChatPanel({
     const history: ChatMsg[] = [...msgs, { role: "user", content: text, ts: Date.now() }];
     setMsgs(history);
     setBusy(true);
+    // IA-D2: real signal — the face derives "thinking" while the stream is open.
+    useStore.getState().setChatActivity(true, null);
     try {
       // Discover the served model id; fall back to the known Strata model.
       let model = "qwen4-35b-a3b-ud-iq4_xs";
@@ -128,8 +135,12 @@ export function ChatPanel({
           setErr("TTS link down — start the Rocky voice server (rocky_say.py --server start)");
         }
       }
+      useStore.getState().setChatActivity(false, null);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "chat failed");
+      const msg = e instanceof Error ? e.message : "chat failed";
+      setErr(msg);
+      // IA-D2: real signal — a failed chat link puts the face into "error".
+      useStore.getState().setChatActivity(false, msg);
     } finally {
       setBusy(false);
       inputRef.current?.focus();
@@ -178,67 +189,13 @@ export function ChatPanel({
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
         {msgs.length === 0 && (
-          /* D-2: dense standby panel — mission strip, step checklist and
-             pending-approval cards replace the old centered paragraph so the
-             idle channel reads as an ops surface, not a black void. */
-          <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden py-0.5">
-            <div className="flex shrink-0 items-center justify-between gap-2 rounded border border-line/60 bg-bg1/50 px-2.5 py-1.5">
-              <span className="t-label truncate">MISSION · {mission.title}</span>
-              <span className="t-status shrink-0" style={{ color: "var(--color-cyan)" }}>
-                {mission.verified}/{mission.total} VERIFIED · {mission.stage}
-              </span>
-            </div>
-            <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
-              {mission.steps.map((st) => (
-                <div key={st.label} className="t-label flex items-baseline gap-2">
-                  <span
-                    className={`h-1.5 w-1.5 shrink-0 self-center rounded-full ${st.status === "active" ? "pulse-soft" : ""}`}
-                    style={{
-                      background:
-                        st.status === "complete"
-                          ? "var(--color-emerald)"
-                          : st.status === "active"
-                            ? "var(--color-cyan)"
-                            : "var(--color-mute)",
-                      boxShadow:
-                        st.status === "active" ? "0 0 6px var(--color-cyan)" : undefined,
-                    }}
-                  />
-                  <span className={st.status === "waiting" ? "text-t2" : ""}>{st.label}</span>
-                  <span className="num ml-auto max-w-[55%] shrink-0 truncate text-t2">
-                    {st.detail}
-                  </span>
-                </div>
-              ))}
-            </div>
-            {approvals.some((a) => a.status === "pending") && (
-              <div className="shrink-0 space-y-1">
-                <span className="t-label text-warn">PENDING APPROVALS</span>
-                {approvals
-                  .filter((a) => a.status === "pending")
-                  .slice(0, 2)
-                  .map((a) => (
-                    <div
-                      key={a.id}
-                      className="flex items-baseline gap-2 rounded border border-warn/40 bg-warn/[0.06] px-2 py-1"
-                    >
-                      <span
-                        className="t-status shrink-0"
-                        style={{
-                          color: a.risk === "high" ? "var(--color-crit)" : "var(--color-warn)",
-                        }}
-                      >
-                        {a.risk === "high" ? "⚠ HIGH" : "△ LOW"}
-                      </span>
-                      <span className="t-label truncate">
-                        {a.action} · {a.params}
-                      </span>
-                    </div>
-                  ))}
-              </div>
-            )}
-            <p className="t-label shrink-0 text-t2">
-              NO CHANNEL OPEN — transmit below; replies stream from the local model and can be voiced through Rocky XTTS. Enter sends · ♪ SPEAK replays a reply.
+          /* Phase 3a: minimal, intentional idle state — one quiet line and a
+             whisper of the channel state. No mission/approval content here;
+             those live in the rails, ribbon and ops drawer. */
+          <div className="flex h-full min-h-0 flex-col items-center justify-center gap-2 px-4 text-center" data-testid="chat-empty">
+            <span className="num text-[13px] tracking-[0.35em] text-t2">◈ CHANNEL IDLE ◈</span>
+            <p className="t-label max-w-[46ch] text-t2/80">
+              Transmit below — replies stream from the local model and can be voiced through Rocky.
             </p>
           </div>
         )}
@@ -260,7 +217,8 @@ export function ChatPanel({
                 className="t-status"
                 style={{
                   color: isUser ? "var(--color-cyan)" : "var(--color-magenta)",
-                  textShadow: `0 0 8px ${isUser ? "rgba(0,229,255,0.5)" : "rgba(255,45,149,0.5)"}`,
+                  /* CR-1 pass 2: speaker identity via color alone — per-message
+                     text glow on every bubble is decoration, not state. */
                 }}
               >
                 {isUser ? "▸ YOU" : "▸ ROCKY"}

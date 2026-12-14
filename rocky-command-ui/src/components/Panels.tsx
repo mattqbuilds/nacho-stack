@@ -19,7 +19,8 @@ const FRESH_COLOR: Record<Freshness, string> = {
 export function FreshTag({ f, ts }: { f: Freshness; ts?: number }) {
   const age = ts ? Math.round((Date.now() - ts) / 1000) : null;
   return (
-    <span className="num inline-flex items-center gap-1 text-[14px] font-semibold" style={{ color: FRESH_COLOR[f], textShadow: `0 0 8px ${FRESH_COLOR[f]}99` }}>
+    <span className="num inline-flex items-center gap-1 text-[14px] font-semibold" style={{ color: FRESH_COLOR[f] }}>
+      {/* CR-1 pass 2: the glow-dot carries the state; the label text stays flat. */}
       <span className="glow-dot inline-block h-1.5 w-1.5 rounded-full" style={{ background: FRESH_COLOR[f] }} />
       {f}
       {age !== null && age > 60 ? ` · ${Math.floor(age / 60)}m ago` : ""}
@@ -117,7 +118,9 @@ function Stat({ label, value, unit, warn }: { label: string; value: string | num
       <span className="shrink-0 text-[11px] uppercase tracking-[0.06em] text-t2">{label}</span>
       <span
         className={`num truncate text-[15px] font-bold ${warn ? "text-warn" : "text-t0"}`}
-        style={{ textShadow: warn ? "0 0 10px rgba(255,179,0,0.7)" : "0 0 10px rgba(0,229,255,0.55)" }}
+        /* CR-1 pass 2: warn (amber) glow = state, kept. Normal values are
+           flat phosphor — the rail has enough emissive elements already. */
+        style={warn ? { textShadow: "0 0 10px rgba(255,179,0,0.7)" } : undefined}
       >
         {value}
         {unit && <span className="ml-0.5 text-[12px] font-normal text-t2">{unit}</span>}

@@ -1,4 +1,4 @@
-import { useStore } from "../store";
+import { useStore, selectAgentState } from "../store";
 import { STATE_COLOR } from "./SphereStage";
 
 /* D-1: status ribbon — the always-visible bridge between the face stage and
@@ -7,7 +7,9 @@ import { STATE_COLOR } from "./SphereStage";
    out of the footer so critical state never hides at the very bottom.
    Portrait only (App gates it); landscape keeps the bottom-bar readouts. */
 export function StatusRibbon() {
-  const agentState = useStore((s) => s.agentState);
+  // IA-D2: derived state — real signals (TTS, chat, live approvals) win over
+  // the badged demo cycle, matching the face badge exactly.
+  const agentState = useStore(selectAgentState);
   const speaking = useStore((s) => s.ttsSpeaking);
   const services = useStore((s) => s.services);
   const approvals = useStore((s) => s.approvals);

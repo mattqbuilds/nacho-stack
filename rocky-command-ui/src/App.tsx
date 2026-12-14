@@ -46,7 +46,7 @@ function TopBar() {
         <span className="portrait:hidden">LOCAL · 100% PRIVATE</span>
         <span className="hidden portrait:inline">LOCAL</span>
       </span>
-      <span className="t-status shrink-0 whitespace-nowrap rounded border border-magenta/60 bg-magenta/10 px-2 py-0.5 text-magenta shadow-[0_0_10px_rgba(255,45,149,0.4)] portrait:hidden">
+      <span className="t-status shrink-0 whitespace-nowrap rounded border border-magenta/60 bg-magenta/10 px-2 py-0.5 text-magenta portrait:hidden">
         NOIR·v2
       </span>
       <div className="min-w-0 flex-1" />
@@ -165,6 +165,9 @@ export default function App() {
   // Phase 1: full-chat mode — chat takes the whole center column and the
   // face stage yields; toggled from the Chat header, back to the face dock.
   const [chatFull, setChatFull] = useState(false);
+  // Phase 3a: is the comms channel carrying traffic? Idle → compact chat dock
+  // and the face stage absorbs the freed portrait space; active → chat grows.
+  const [chatActive, setChatActive] = useState(false);
   // Rail collapse — panels slide all the way to the screen edge so the face
   // stage owns the full viewport (portrait displays, e.g. Dell S2725QS
   // 2160×3840 @ 120Hz). Persisted across reloads.
@@ -287,12 +290,13 @@ export default function App() {
             expandable to full-chat mode on demand (face stage yields then). */}
         <main className="flex min-w-0 flex-1 flex-col gap-3 p-3">
           {!chatFull && (
-            /* D-3: portrait caps the stage at 44vh — the face is width-fit so
-               it renders ~38vh regardless of stage height; the cap removes the
-               black bands above/below it and lets the status ribbon sit right
-               under the stage's bottom edge. Bezel + holo grid make it read as
-               an embedded display. Landscape unchanged (flex-1, no cap). */
-            <div className="stage-bezel relative min-h-0 flex-1 portrait:max-h-[44vh]">
+            /* Phase 3a: idle chat is a compact dock, so the face stage takes
+               the freed portrait space uncapped (Phase 4 refines framing).
+               Once the channel is active the 44vh cap returns and chat
+               flex-grows for the conversation log. Landscape unchanged. */
+            <div
+              className={`stage-bezel relative min-h-0 flex-1 ${chatActive ? "portrait:max-h-[44vh]" : ""}`}
+            >
               <SphereStage />
             </div>
           )}
@@ -302,14 +306,17 @@ export default function App() {
           <ChatPanel
             className={chatFull
               ? "min-h-0 flex-1"
-              /* D-3: portrait chat flex-grows into the space the capped stage
-                 frees — dense standby panel when idle, full log when active;
-                 min-h guard keeps it ≥18vh. Landscape keeps the fixed dock. */
-              : "h-[210px] 2xl:h-[250px] landscape:shrink-0 portrait:h-auto portrait:min-h-[18vh] portrait:flex-1"}
+              /* Phase 3a: portrait idle → fixed compact dock (no mission
+                 content, no void); active → flex-grows with min-h guard.
+                 Landscape keeps the fixed dock in both states. */
+              : chatActive
+                ? "h-[210px] 2xl:h-[250px] landscape:shrink-0 portrait:h-auto portrait:min-h-[18vh] portrait:flex-1"
+                : "h-[210px] 2xl:h-[250px] shrink-0 portrait:h-[170px]"}
             speaking={speaking}
             onSpeak={speak}
             expanded={chatFull}
             onToggleExpanded={() => setChatFull((v) => !v)}
+            onActiveChange={setChatActive}
           />
         </main>
         {/* Right rail — same edge-collapse behavior as the left. */}
