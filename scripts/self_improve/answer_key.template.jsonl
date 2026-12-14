@@ -1,0 +1,3 @@
+{"id": "example-1", "input": "paste a representative real input here", "expected": "the answer you would actually give", "checks": [{"type": "contains", "value": "key phrase that must appear"}]}
+{"id": "example-2", "input": "another real input", "expected": "reference answer", "checks": [{"type": "rubric", "value": "describe the quality bar a human would grade against (format, tone, completeness)"}]}
+{"id": "example-3", "input": "a case that must NOT do something", "expected": "reference answer", "checks": [{"type": "not_contains", "value": "forbidden phrase"}, {"type": "regex", "value": "^FORMAT: .+$"}]}
