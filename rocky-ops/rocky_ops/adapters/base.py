@@ -26,3 +26,12 @@ class Adapter(ABC):
     def poll(self) -> list[Envelope]:
         """Return envelopes for this cycle. Raise on source failure."""
         raise NotImplementedError
+
+    def view(self) -> dict | None:
+        """Optional richer projection for /api/snapshot (doc 07 Phase 1).
+
+        Adapters whose envelopes carry everything the UI needs leave this at
+        None; kanban-style adapters override it to expose titles/assignees
+        that the schema-strict StatePayload cannot carry.
+        """
+        return None

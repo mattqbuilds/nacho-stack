@@ -101,5 +101,7 @@ def test_health_endpoint(tmp_path, monkeypatch):
         assert r.status_code == 200
         body = r.json()
         assert body["status"] == "ok"
-        assert body["phase"] == "0-scaffold"
+        # Phase 1 transition (doc 07): phase string advanced from 0-scaffold
+        # to 1-kanban; the honest-degradation note contract is unchanged.
+        assert body["phase"] == "1-kanban"
         assert "UNAVAILABLE" in body["note"]
