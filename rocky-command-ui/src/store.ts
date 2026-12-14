@@ -44,6 +44,9 @@ interface AppState {
   /** Active rendering quality profile — driven by measured frame time (see SphereStage). */
   renderProfile: "cinematic" | "operations";
   setRenderProfile: (p: "cinematic" | "operations") => void;
+  /** NN-6: an Ops drawer is open — SphereStage pans the face up out from under it. */
+  opsPanelOpen: boolean;
+  setOpsPanelOpen: (open: boolean) => void;
   decide: (id: string, decision: "approved" | "rejected") => void;
   ackAlert: (id: string) => void;
   setAuditOpen: (open: boolean) => void;
@@ -187,6 +190,8 @@ export const useStore = create<AppState>((set) => ({
   auditOpen: false,
   renderProfile: "cinematic",
   setRenderProfile: (p) => set({ renderProfile: p }),
+  opsPanelOpen: false,
+  setOpsPanelOpen: (open) => set({ opsPanelOpen: open }),
   decide: (id, decision) =>
     set((s) => ({
       approvals: s.approvals.map((a) => (a.id === id ? { ...a, status: decision } : a)),

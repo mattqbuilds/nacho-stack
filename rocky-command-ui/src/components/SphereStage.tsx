@@ -189,8 +189,11 @@ const FRAG = /* glsl */ `
     float d = length(uv);
     float alpha = smoothstep(0.5, 0.0, d);
     alpha *= alpha;
-    vec3 col = vTint * (0.5 + vBright * 0.55);
-    gl_FragColor = vec4(col, alpha * vBright * 0.65);
+    // NN-2 (neon-noir pass): brighter emissive core + higher alpha so the face
+    // reads as a dominant light source against the pure-black stage; the
+    // NEUTRAL tone map rolls off the extra accumulation instead of clipping.
+    vec3 col = vTint * (0.72 + vBright * 0.85);
+    gl_FragColor = vec4(col, alpha * vBright * 0.9);
   }
 `;
 
@@ -482,6 +485,9 @@ function RockySphere() {
 function CameraFit() {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
+  // NN-6: when an Ops drawer is open the face pans up into the clear upper
+  // frame. A pure camera translation — proportions, fov and fit math unchanged.
+  const opsPanelOpen = useStore((s) => s.opsPanelOpen);
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera;
     if (!(cam instanceof THREE.PerspectiveCamera)) return;
@@ -489,9 +495,9 @@ function CameraFit() {
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     const FACE_HALF_W = 2.25; // horizontal spread incl. margin (measured from faceData)
     const zDist = Math.max(2.9, FACE_HALF_W / (tanHalf * aspect));
-    cam.position.set(0, 0, zDist);
+    cam.position.set(0, opsPanelOpen ? -0.28 : 0, zDist);
     cam.updateProjectionMatrix();
-  }, [camera, size]);
+  }, [camera, size, opsPanelOpen]);
   return null;
 }
 
@@ -530,15 +536,18 @@ export default function SphereStage() {
           }
         }}
       >
-        <color attach="background" args={["#030308"]} />
+        {/* NN-3: pure-black stage — maximum contrast for the neon face. */}
+        <color attach="background" args={["#000000"]} />
         <CameraFit />
         <RockySphere />
         {cinematic ? (
           <EffectComposer key="cinematic">
+            {/* NN-2: hotter bloom (1.15 @ 0.25 threshold) — dense face cores
+                bloom hard against pure black, BR2049-style. */}
             <Bloom
-              intensity={0.7}
-              luminanceThreshold={0.4}
-              luminanceSmoothing={0.25}
+              intensity={1.15}
+              luminanceThreshold={0.25}
+              luminanceSmoothing={0.3}
               mipmapBlur
             />
             {/* Roll off HDR additive accumulation instead of clipping to white:
@@ -554,6 +563,9 @@ export default function SphereStage() {
           </EffectComposer>
         )}
       </Canvas>
+      {/* NN-4: stage-local film — scanlines + edge vignette over the face so
+          the projection itself carries the CRT/holo texture, not just the page. */}
+      <div className="stage-film pointer-events-none absolute inset-0" aria-hidden="true" />
       <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2">
         <span
           className="num rounded border border-line bg-bg1/80 px-3 py-1 text-[14px] uppercase tracking-widest neon-text"

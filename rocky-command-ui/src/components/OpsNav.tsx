@@ -74,6 +74,13 @@ export function OpsNav() {
   const highRisk = pending.filter((a) => a.risk === "high").length;
   const unacked = alerts.filter((a) => !a.ack).length;
 
+  // NN-6: mirror drawer state into the store so the face stage can pan the
+  // camera up out from under the drawer (framing proportions preserved).
+  useEffect(() => {
+    useStore.getState().setOpsPanelOpen(open !== null);
+    return () => useStore.getState().setOpsPanelOpen(false);
+  }, [open]);
+
   // Focus management + Escape-to-close for the drawer dialog.
   useEffect(() => {
     if (open) {
@@ -155,7 +162,10 @@ export function OpsNav() {
             aria-modal="true"
             aria-label={`${open} panel`}
             data-testid="opsnav-drawer"
-            className="modal-glass relative flex max-h-[72vh] w-full flex-col overflow-hidden rounded-t-2xl"
+            /* NN-5/NN-7: holographic slab — hard-edged industrial chrome with a
+               cyan emission border; capped at 45vh so the tab strip, badges and
+               most of the face stage stay visible above it. */
+            className="holo-slab relative flex max-h-[45vh] w-full flex-col overflow-hidden"
           >
             <div className="flex items-center justify-between border-b border-line/40 px-4 py-2">
               <span className="panel-title">{open} Ops</span>
