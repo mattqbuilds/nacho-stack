@@ -13,11 +13,13 @@ const mode = process.argv[2] || "face";
 
 const QUERY = {
   // Phase 3: face-up is the default resting state — sphere mode must pin morph=0.
-  sphere: "?morph=0",
-  mid: "?morph=0.5",
-  face: "?morph=1&amp=0",
-  amp1: "?morph=1&amp=1.0",
-  speaking: "?morph=1&amp=0.9",
+  // NN-12: idle=0 freezes look-around/blink so capture-to-capture comparisons
+  // (jaw_verify block matching) aren't polluted by random head rotations.
+  sphere: "?morph=0&idle=0",
+  mid: "?morph=0.5&idle=0",
+  face: "?morph=1&amp=0&idle=0",
+  amp1: "?morph=1&amp=1.0&idle=0",
+  speaking: "?morph=1&amp=0.9&idle=0",
 }[mode];
 if (QUERY === undefined) {
   console.error(`unknown mode '${mode}' (sphere|mid|face|amp1|speaking)`);
@@ -139,6 +141,8 @@ try {
   await fs.mkdir("artifacts", { recursive: true });
   await page.locator("canvas").first().screenshot({
     path: `artifacts/${mode}-canvas.png`,
+    animations: "disabled",
+    timeout: 60000,
   });
   await page.screenshot({ path: `artifacts/${mode}-full.png` });
   await fs.writeFile(
