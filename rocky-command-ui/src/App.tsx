@@ -13,6 +13,7 @@ import {
 } from "./components/Panels";
 import { ChatPanel } from "./components/ChatPanel";
 import { OpsNav } from "./components/OpsNav";
+import { StatusRibbon } from "./components/StatusRibbon";
 import type { ServiceStat } from "./types";
 
 const STATUS_COLOR: Record<ServiceStat["status"], string> = {
@@ -82,19 +83,20 @@ function BottomBar() {
   const progress = Math.round((mission.verified / mission.total) * 100);
   const ready = services.every((s) => s.status === "ok");
   return (
-    /* Portrait: footer wraps to two compact rows instead of overflowing —
-       every status item stays visible (nothing is removed), secondary
-       service pips group onto their own line. */
-    <footer className="glass-bar glass-bar--top flex h-14 items-center gap-5 px-4 portrait:h-auto portrait:min-h-14 portrait:flex-wrap portrait:gap-x-6 portrait:gap-y-1.5 portrait:py-2">
+    /* D-3: portrait condenses the footer to one row — readiness/mission/
+       approvals moved up to the status ribbon, pips stay inline. */
+    <footer className="glass-bar glass-bar--top flex h-14 items-center gap-5 px-4 portrait:h-auto portrait:min-h-10 portrait:gap-x-4 portrait:py-1.5">
       {/* Phase 5: bottom-bar labels/values on shared tokens. */}
-      <div className="flex flex-col">
+      {/* D-3: readiness moved to the status ribbon (portrait). */}
+      <div className="flex flex-col portrait:hidden">
         <span className="t-label">System readiness</span>
         <span className={`num t-bar ${ready ? "text-ok" : "text-warn"}`}>
           {ready ? "OPERATIONAL" : "DEGRADED"}
         </span>
       </div>
       <div className="divider-v h-8 portrait:hidden" />
-      <div className="flex flex-col">
+      {/* D-3: mission progress moved to the status ribbon (portrait). */}
+      <div className="flex flex-col portrait:hidden">
         <span className="t-label">Mission progress</span>
         <span className="num t-bar text-cyan">{progress}% · {mission.stage}</span>
       </div>
@@ -104,13 +106,13 @@ function BottomBar() {
         <span className="num t-bar text-t0">{llm.genTokS.toFixed(1)} tok/s</span>
       </div>
       <div className="divider-v h-8 portrait:hidden" />
-      {/* Portrait: service pips drop to their own full-width row instead of
-          being squeezed between metrics and the telemetry stamp. */}
-      <div className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-1 portrait:w-full portrait:flex-none portrait:order-last portrait:border-t portrait:border-line/60 portrait:pt-1.5">
+      {/* D-3: portrait keeps the pips inline — readiness/mission/approvals
+          moved to the status ribbon, so the footer is one condensed row. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
         {services.map((s) => <ServicePip key={s.id} s={s} />)}
       </div>
       {approvals > 0 && (
-        <span className="t-status rounded border border-crit/50 bg-crit/10 px-2 py-0.5 text-crit">
+        <span className="t-status rounded border border-crit/50 bg-crit/10 px-2 py-0.5 text-crit portrait:hidden">
           {approvals} pending approval{approvals > 1 ? "s" : ""}
         </span>
       )}
@@ -285,22 +287,25 @@ export default function App() {
             expandable to full-chat mode on demand (face stage yields then). */}
         <main className="flex min-w-0 flex-1 flex-col gap-3 p-3">
           {!chatFull && (
-            /* Landscape: the face stage takes all remaining space above the
-               compact chat dock. Portrait: the stage fills everything above
-               the (halved, fixed-height) chat dock — no cap needed since the
-               chat no longer flex-grows. */
-            <div className="relative min-h-0 flex-1">
+            /* D-3: portrait caps the stage at 44vh — the face is width-fit so
+               it renders ~38vh regardless of stage height; the cap removes the
+               black bands above/below it and lets the status ribbon sit right
+               under the stage's bottom edge. Bezel + holo grid make it read as
+               an embedded display. Landscape unchanged (flex-1, no cap). */
+            <div className="stage-bezel relative min-h-0 flex-1 portrait:max-h-[44vh]">
               <SphereStage />
             </div>
           )}
+          {/* D-1: status ribbon — always-visible bridge between stage and chat;
+              carries state, SPEAKING, readiness + approvals in portrait. */}
+          <StatusRibbon />
           <ChatPanel
             className={chatFull
               ? "min-h-0 flex-1"
-              /* Portrait: ~22vh fixed dock (half of the old flex-1 size) with
-                 min/max guards; the message log inside is a min-h-0
-                 overflow-y-auto flex child so it scrolls at any height. The
-                 freed space goes to the face stage above — no dead band. */
-              : "h-[210px] shrink-0 2xl:h-[250px] portrait:h-[22vh] portrait:min-h-[150px] portrait:shrink-0"}
+              /* D-3: portrait chat flex-grows into the space the capped stage
+                 frees — dense standby panel when idle, full log when active;
+                 min-h guard keeps it ≥18vh. Landscape keeps the fixed dock. */
+              : "h-[210px] 2xl:h-[250px] landscape:shrink-0 portrait:h-auto portrait:min-h-[18vh] portrait:flex-1"}
             speaking={speaking}
             onSpeak={speak}
             expanded={chatFull}

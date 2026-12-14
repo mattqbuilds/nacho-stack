@@ -126,7 +126,7 @@ export function OpsNav() {
         ref={navRef}
         aria-label="Operational panels"
         data-testid="opsnav"
-        className="glass-bar relative z-50 hidden shrink-0 items-center gap-1 overflow-x-auto border-t border-line/40 px-2 py-1 portrait:flex"
+        className="glass-bar relative z-50 hidden shrink-0 items-center gap-1 overflow-x-auto border-t border-line/40 px-2 py-1.5 portrait:flex"
       >
         <span className="t-label mr-1 hidden shrink-0 sm:inline">Ops</span>
         {TABS.map((t) => (
@@ -136,9 +136,11 @@ export function OpsNav() {
             aria-haspopup="dialog"
             aria-expanded={open === t.id}
             onClick={() => setOpen((prev) => (prev === t.id ? null : t.id))}
-            className={`t-status shrink-0 rounded border px-2.5 py-1.5 transition-colors ${
+            /* D-1: heavier chrome — bigger tap target, cyan under-glow on the
+               selected tab so the strip reads as the deck's primary nav. */
+            className={`t-status shrink-0 rounded border px-3 py-2 transition-colors ${
               open === t.id
-                ? "border-cyan/70 bg-cyan/15 text-cyan"
+                ? "border-cyan/70 bg-cyan/15 text-cyan shadow-[0_4px_14px_-4px_rgba(0,229,255,0.55)]"
                 : "border-line/50 text-t2 hover:border-cyan/50 hover:text-t1"
             }`}
           >

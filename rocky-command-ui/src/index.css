@@ -597,6 +597,78 @@ button:active { transform: scale(0.97); filter: brightness(1.15); }
   .stage-film::after { animation: none; }
 }
 
+/* --------------------------------------------------------------------------
+   D-1: stage bezel — embeds the face stage into the deck instead of letting
+   it float in a void. Portrait only: thin cyan emission border, soft outer
+   glow, corner brackets (TL/BR). Purely decorative; canvas/scene untouched.
+   -------------------------------------------------------------------------- */
+@media (orientation: portrait) {
+  .stage-bezel {
+    border: 1px solid color-mix(in srgb, var(--color-cyan) 22%, transparent);
+    box-shadow:
+      0 0 22px -8px color-mix(in srgb, var(--color-cyan) 35%, transparent),
+      inset 0 0 28px -14px color-mix(in srgb, var(--color-cyan) 30%, transparent);
+  }
+  .stage-bezel::before,
+  .stage-bezel::after {
+    content: "";
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--color-cyan) 70%, transparent);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .stage-bezel::before {
+    top: -1px;
+    left: -1px;
+    border-width: 2px 0 0 2px;
+  }
+  .stage-bezel::after {
+    bottom: -1px;
+    right: -1px;
+    border-width: 0 2px 2px 0;
+  }
+}
+
+/* D-1: holographic projection surface behind/over the particle stage —
+   faint concentric rings + fine grid, masked to fade at the edges so the
+   texture concentrates around the face. Portrait only; the canvas keeps its
+   pure-black NN-3 background, this is a decorative DOM overlay. */
+@media (orientation: portrait) {
+  .stage-holo {
+    background-image:
+      repeating-radial-gradient(
+        circle at 50% 47%,
+        transparent 0,
+        transparent 76px,
+        color-mix(in srgb, var(--color-cyan) 5%, transparent) 76px,
+        color-mix(in srgb, var(--color-cyan) 5%, transparent) 77px
+      ),
+      repeating-linear-gradient(
+        0deg,
+        color-mix(in srgb, var(--color-cyan) 4%, transparent) 0 1px,
+        transparent 1px 44px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--color-cyan) 4%, transparent) 0 1px,
+        transparent 1px 44px
+      );
+    -webkit-mask-image: radial-gradient(
+      ellipse 92% 88% at 50% 47%,
+      black 30%,
+      transparent 80%
+    );
+    mask-image: radial-gradient(
+      ellipse 92% 88% at 50% 47%,
+      black 30%,
+      transparent 80%
+    );
+  }
+}
+
 /* Loading — thin rotating neon ring */
 @keyframes spin-neon { to { transform: rotate(360deg); } }
 .spinner-neon {

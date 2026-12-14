@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useStore } from "../store";
 
 export interface ChatMsg {
   role: "user" | "assistant";
@@ -36,6 +37,11 @@ export function ChatPanel({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [autoVoice, setAutoVoice] = useState(true);
+  // D-2: the idle channel doubles as a dense standby readout (mission strip +
+  // step checklist + pending approvals) so the empty state is an ops surface,
+  // not a black rectangle.
+  const mission = useStore((s) => s.mission);
+  const approvals = useStore((s) => s.approvals);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -172,10 +178,66 @@ export function ChatPanel({
 
       <div ref={listRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
         {msgs.length === 0 && (
-          /* Empty state is vertically centered so the log never reads as a
-             floating line above a black void (portrait usability fix). */
-          <div className="flex h-full items-center justify-center px-4">
-            <p className="t-body max-w-[52ch] text-center text-t1">
+          /* D-2: dense standby panel — mission strip, step checklist and
+             pending-approval cards replace the old centered paragraph so the
+             idle channel reads as an ops surface, not a black void. */
+          <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden py-0.5">
+            <div className="flex shrink-0 items-center justify-between gap-2 rounded border border-line/60 bg-bg1/50 px-2.5 py-1.5">
+              <span className="t-label truncate">MISSION · {mission.title}</span>
+              <span className="t-status shrink-0" style={{ color: "var(--color-cyan)" }}>
+                {mission.verified}/{mission.total} VERIFIED · {mission.stage}
+              </span>
+            </div>
+            <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
+              {mission.steps.map((st) => (
+                <div key={st.label} className="t-label flex items-baseline gap-2">
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 self-center rounded-full ${st.status === "active" ? "pulse-soft" : ""}`}
+                    style={{
+                      background:
+                        st.status === "complete"
+                          ? "var(--color-emerald)"
+                          : st.status === "active"
+                            ? "var(--color-cyan)"
+                            : "var(--color-mute)",
+                      boxShadow:
+                        st.status === "active" ? "0 0 6px var(--color-cyan)" : undefined,
+                    }}
+                  />
+                  <span className={st.status === "waiting" ? "text-t2" : ""}>{st.label}</span>
+                  <span className="num ml-auto max-w-[55%] shrink-0 truncate text-t2">
+                    {st.detail}
+                  </span>
+                </div>
+              ))}
+            </div>
+            {approvals.some((a) => a.status === "pending") && (
+              <div className="shrink-0 space-y-1">
+                <span className="t-label text-warn">PENDING APPROVALS</span>
+                {approvals
+                  .filter((a) => a.status === "pending")
+                  .slice(0, 2)
+                  .map((a) => (
+                    <div
+                      key={a.id}
+                      className="flex items-baseline gap-2 rounded border border-warn/40 bg-warn/[0.06] px-2 py-1"
+                    >
+                      <span
+                        className="t-status shrink-0"
+                        style={{
+                          color: a.risk === "high" ? "var(--color-crit)" : "var(--color-warn)",
+                        }}
+                      >
+                        {a.risk === "high" ? "⚠ HIGH" : "△ LOW"}
+                      </span>
+                      <span className="t-label truncate">
+                        {a.action} · {a.params}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            )}
+            <p className="t-label shrink-0 text-t2">
               NO CHANNEL OPEN — transmit below; replies stream from the local model and can be voiced through Rocky XTTS. Enter sends · ♪ SPEAK replays a reply.
             </p>
           </div>

@@ -15,7 +15,7 @@ import {
 } from "../faceData";
 import type { AgentState } from "../types";
 
-const STATE_COLOR: Record<AgentState, string> = {
+export const STATE_COLOR: Record<AgentState, string> = {
   idle: "#00e5ff",
   listening: "#4dc8ff",
   thinking: "#b44dff",
@@ -649,10 +649,15 @@ export default function SphereStage() {
           </EffectComposer>
         )}
       </Canvas>
+      {/* D-1: holographic projection surface — faint grid + concentric rings
+          over the black stage so the face reads as embedded in a holo display
+          instead of floating in a void. Portrait only, very low opacity;
+          purely decorative, zero scene/particle impact. */}
+      <div className="stage-holo pointer-events-none absolute inset-0" aria-hidden="true" />
       {/* NN-4: stage-local film — scanlines + edge vignette over the face so
           the projection itself carries the CRT/holo texture, not just the page. */}
       <div className="stage-film pointer-events-none absolute inset-0" aria-hidden="true" />
-      <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2">
+      <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 portrait:hidden">
         <span
           className="num rounded border border-line bg-bg1/80 px-3 py-1 text-[14px] uppercase tracking-widest neon-text"
           style={{ color: STATE_COLOR[shown] }}
