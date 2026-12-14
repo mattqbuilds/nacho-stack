@@ -307,7 +307,7 @@ export function ChatPanel({
           onChange={(e) => setInput(e.target.value)}
           disabled={busy}
           placeholder={busy ? "RECEIVING…" : "TRANSMIT TO ROCKY…"}
-          className="min-w-0 flex-1 bg-transparent text-[14px] text-t0 outline-none placeholder:text-t2"
+          className="min-w-0 flex-1 bg-transparent font-mono text-[14px] text-t0 outline-none placeholder:text-t2"
         />
         <button
           type="submit"

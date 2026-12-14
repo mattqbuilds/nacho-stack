@@ -34,8 +34,15 @@
   --color-sp-warning: #ff6b1a;
   --color-sp-error: #ff2957;
 
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: "JetBrains Mono", "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-sans: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+  /* NN-15 cyberpunk type system — three roles: display (wordmark/titles),
+     UI (labels/nav/status), mono (telemetry/values/chat). Tracking tokens
+     per the 2025-26 cyberpunk-UI consensus: labels 0.12em, titles 0.06em. */
+  --font-display: "Orbitron", "Rajdhani", system-ui, sans-serif;
+  --font-ui: "Rajdhani", "Chakra Petch", system-ui, sans-serif;
+  --tracking-label: 0.12em;
+  --tracking-title: 0.06em;
 }
 
 html,
@@ -208,9 +215,10 @@ body::after {
 
 /* Headings — soft cyan with subtle glow; micro-labels uppercase + tracked */
 .panel-title {
+  font-family: var(--font-display);
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
+  font-weight: 600;
+  letter-spacing: var(--tracking-title);
   text-transform: uppercase;
   color: var(--color-emerald);
   text-shadow: 0 0 8px rgba(0, 255, 159, 0.4);
@@ -246,21 +254,23 @@ body::after {
 
 /* ---- Typography scale (Phase 5) — one source of truth; do not pick
    arbitrary sizes per panel. Colors stay semantic (t0/t1/t2/mute/cyan/…).
-   t-app      application wordmark     17px mono bold, wide tracking
-   t-panel    panel title             use .panel-title (emerald phosphor)
-   t-stat-lg  primary telemetry value 26px mono semibold, tabular
+   t-app      application wordmark     17px display bold, gradient halo
+   t-panel    panel title             use .panel-title (display, phosphor)
+   t-stat-lg  primary telemetry value 26px mono semibold, tabular + glow
    t-stat     telemetry value         20px mono semibold, tabular
-   t-label    field / status label    11px sans semibold, uppercase
-   t-body     descriptive text        13px sans
-   t-msg      chat message body       13.5px sans
+   t-label    field / status label    12px UI medium, uppercase tracked
+   t-body     descriptive text        13px UI
+   t-msg      chat message body       13px mono
    t-meta     metadata / timestamps   11px mono, tabular
-   t-status   compact status label    11px mono semibold, uppercase
+   t-status   compact status label    12px UI semibold, uppercase tracked
    t-bar      bottom-bar value        14px mono semibold, tabular          */
 .t-app {
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-size: 17px;
   font-weight: 700;
-  letter-spacing: 0.22em;
+  /* NN-15: Orbitron is already a wide face — 0.22em (mono-era tracking)
+     overshot; 0.12em keeps the etched-plate look without blowing width. */
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   /* Holographic wordmark — cyan→violet→magenta gradient clipped to the
      glyphs with a soft chromatic halo (Altered Carbon / BR2049 storefront
@@ -279,6 +289,8 @@ body::after {
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   color: var(--color-t0);
+  /* NN-15: restrained cyan phosphor on the primary live value only. */
+  text-shadow: 0 0 8px rgba(0, 229, 255, 0.28);
 }
 .t-stat {
   font-family: var(--font-mono);
@@ -289,22 +301,23 @@ body::after {
   color: var(--color-t0);
 }
 .t-label {
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--color-mute);
 }
 .t-body {
-  font-family: var(--font-sans);
+  font-family: var(--font-ui);
   font-size: 13px;
   line-height: 1.55;
   color: var(--color-t1);
 }
 .t-msg {
-  font-family: var(--font-sans);
-  font-size: 13.5px;
+  /* NN-15: chat is terminal text — mono per the type system. */
+  font-family: var(--font-mono);
+  font-size: 13px;
   line-height: 1.5;
   color: var(--color-t0);
 }
@@ -315,12 +328,12 @@ body::after {
   color: var(--color-mute);
 }
 .t-status {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-family: var(--font-ui);
+  font-size: 12px;
   font-weight: 600;
-  /* NN-8: industrial phosphor read — wider tracking, faint etched glow so
-     status labels look projected rather than typeset. */
-  letter-spacing: 0.14em;
+  /* NN-8: industrial phosphor read — faint etched glow so status labels
+     look projected rather than typeset. NN-15: UI face + doc tracking. */
+  letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 0 6px rgba(0, 229, 255, 0.25);
@@ -413,8 +426,17 @@ body::after {
 /* Glowing status dots — cyan online, magenta alert, amber warning */
 .glow-dot { box-shadow: 0 0 5px currentColor, 0 0 12px currentColor; }
 
-/* Headings — bright near-white/soft cyan with very subtle glow */
-h1, h2, h3 { color: #dff4ff; text-shadow: 0 0 10px rgba(0, 229, 255, 0.22); }
+/* Headings — bright near-white/soft cyan with very subtle glow; display
+   face so stray headings match .panel-title chrome (NN-15) */
+h1, h2, h3 {
+  font-family: var(--font-display);
+  color: #dff4ff;
+  text-shadow: 0 0 10px rgba(0, 229, 255, 0.22);
+}
+
+/* NN-15: buttons inherit the UI face — condensed machine lettering.
+   Class-based type (t-status etc.) still wins on specificity. */
+button { font-family: var(--font-ui); }
 
 /* Ghost/secondary button — transparent fill, thin neon outline */
 .btn-ghost {
