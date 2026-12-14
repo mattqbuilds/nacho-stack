@@ -210,7 +210,7 @@ export function HardwarePanel() {
   return (
     <Panel title="Hardware" fresh="MOCK" ts={gpus[0]?.ts}>
       {gpus.map((g) => (
-        <div className="rounded-md border border-line/70 bg-bg2/60 p-1.5">
+        <div key={g.name} className="rounded-md border border-line/70 bg-bg2/60 p-1.5">
           <div className="mb-0.5 flex items-center justify-between gap-2">
             <span className="text-[14px] font-semibold text-t1">{g.name}</span>
             {g.throttle && <span className="text-[14px] text-crit">{g.throttle}</span>}
