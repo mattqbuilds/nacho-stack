@@ -170,12 +170,65 @@ const VERT = /* glsl */ `
 
     vec3 pos = mix(position, faceP, m);
     float bRaw = mix(aBright, aFaceBright, m);
-    // Match the reference's cool cyan palette: the sampled source colors are a
-    // desaturated blue-white, which additive blending renders as neutral white.
-    // Saturate them and push the hue toward blue so dense cores read cyan.
-    float fl = dot(aFaceColor, vec3(0.299, 0.587, 0.114));
-    vec3 graded = mix(vec3(fl), aFaceColor, 1.6) * vec3(0.68, 0.92, 1.22);
-    vTint = mix(uColor, graded, m);
+    // ── Neon-noir palette ─────────────────────────────────────────────
+    // The sampled faceData colors are desaturated blue-white: they encode
+    // particle density / feature luminance, not usable hue. The old grade
+    // multiplied them toward cyan, which additive blending collapsed into an
+    // almost-uniform white/cyan face. Instead the tint is rebuilt from source
+    // luminance + face-space position + a deterministic per-particle hash —
+    // controlled zones and selective accents, not random noise. Zoning uses the
+    // stable aFacePos attribute (not the shimmer/jaw-displaced faceP) so colors
+    // never flicker with animation.
+    float srcLum = dot(aFaceColor, vec3(0.299, 0.587, 0.114));
+    // Stable per-particle hash in [0,1): mixes the morph delay with face
+    // position so accents don't band along the morph sweep order.
+    float hsh = fract(sin(aDelay * 91.37 + aFacePos.x * 37.19 + aFacePos.y * 53.71) * 43758.5453);
+    // Second INDEPENDENT hash: emerald accents key off this so they're a separate
+    // subset from the magenta rim particles (both used hsh, nesting green inside
+    // magenta where it never read as its own color).
+    float hsh2 = fract(sin(aDelay * 17.13 + aFacePos.x * 91.71 + aFacePos.y * 29.37) * 28001.8384);
+
+    vec3 P_CYAN    = vec3(0.10, 0.86, 1.00); // electric cyan — primary identity
+    vec3 P_BLUE    = vec3(0.13, 0.40, 1.00); // deep neon blue — shadow definition
+    vec3 P_VIOLET  = vec3(0.52, 0.16, 1.00); // violet/purple — low-green so it
+    // reads as true violet (~272 deg) after additive gain, not blue
+    vec3 P_MAGENTA = vec3(1.00, 0.30, 0.66); // magenta/pink — selective rim accents
+    vec3 P_GREEN   = vec3(0.15, 1.00, 0.18); // emerald — very low blue so the hue
+    // stays ~125 deg green even after additive gain (0.38 blue pushed it to ~148,
+    // right at the cyan boundary where the surrounding field swallowed it)
+    vec3 P_WHITE   = vec3(0.90, 0.96, 1.00); // white — limited highlights only
+
+    vec3 pal = P_CYAN;
+    // Shadows (eye sockets, under nose/chin, temple shading) -> deep blue.
+    // Luminance-driven so it follows the face's real shading, keeping features
+    // readable (dark sockets stay dark, just hue-shifted off neutral).
+    float shadow = 1.0 - smoothstep(0.30, 0.60, srcLum);
+    pal = mix(pal, P_BLUE, shadow * 0.80);
+    // Lower face (mouth -> chin -> jaw) gets a violet under-glow. Zone widened
+    // (ramp y=0.20 -> -1.10) and mix raised to 0.90 so the jaw carries real
+    // violet MASS — the old narrow band collapsed back to cyan under additive
+    // stacking, which is why the face read cyan despite a violet zone existing.
+    float jawZone = 1.0 - smoothstep(-1.10, 0.20, aFacePos.y);
+    pal = mix(pal, P_VIOLET, jawZone * 0.90);
+    // Silhouette rim -> magenta energy on a ~30% subset, rim mask widened (0.45)
+    // so more edge particles qualify. Coverage/contrast pushed until pink reads
+    // as distinct accent particles instead of dissolving into the cyan field.
+    float rim = smoothstep(0.25, 0.70, abs(aFacePos.x));
+    float mag = step(0.62, hsh);
+    pal = mix(pal, P_MAGENTA, rim * mag * 0.95);
+    // Emerald "system" accents on a ~14% subset via the INDEPENDENT hsh2 hash
+    // (previously keyed off hsh, nesting green inside the magenta set so it never
+    // read). Base mix 0.60 so green survives away from the jaw too.
+    float grn = step(0.80, hsh2);
+    pal = mix(pal, P_GREEN, grn * (0.72 + 0.28 * jawZone));
+    // White limited to the brightest band AND a smaller subset — a highlight
+    // accent, never a wash. Pick narrowed 28%->20% and mix 0.80->0.65 so white
+    // stops inflating the cyan/white dominance the brief complained about.
+    float hiBand = smoothstep(0.74, 0.92, srcLum);
+    float hiPick = step(0.80, fract(hsh * 7.31));
+    pal = mix(pal, P_WHITE, hiBand * hiPick * 0.65);
+
+    vTint = mix(uColor, pal, m);
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
     // CR-2a: volumetric depth cue — back-of-head particles fade toward the
     // stage floor so the cloud reads as a lit volume with atmosphere between
@@ -645,12 +698,14 @@ export default function SphereStage() {
         <RockySphere />
         {cinematic ? (
           <EffectComposer key="cinematic">
-            {/* NN-2/NN-9: hotter bloom (1.35 @ 0.15 threshold) — dense face cores
-                bloom hard against pure black, BR2049-style. OPERATIONS drops this
-                pass entirely (same branch as the uLum 1.6 → 1.0 fallback). */}
+            {/* NN-2/NN-9: bloom (1.35 @ 0.42 threshold) — dense face cores bloom
+                hard against pure black, BR2049-style. Threshold raised 0.15 -> 0.42
+                so mid-tone hues (violet jaw, magenta rim, emerald accents) aren't
+                washed toward white by the bloom pass. OPERATIONS drops this pass
+                entirely (same branch as the uLum 1.6 → 1.0 fallback). */}
             <Bloom
               intensity={1.35}
-              luminanceThreshold={0.15}
+              luminanceThreshold={0.42}
               luminanceSmoothing={0.3}
               mipmapBlur
             />
