@@ -196,7 +196,8 @@ const VERT = /* glsl */ `
     vec3 P_GREEN   = vec3(0.15, 1.00, 0.18); // emerald — very low blue so the hue
     // stays ~125 deg green even after additive gain (0.38 blue pushed it to ~148,
     // right at the cyan boundary where the surrounding field swallowed it)
-    vec3 P_WHITE   = vec3(0.90, 0.96, 1.00); // white — limited highlights only
+    vec3 P_WHITE   = vec3(0.62, 0.88, 1.00); // ice blue-white — tinted so stacked
+    // particles can never clip to pure white; highlights read cool, not harsh
 
     vec3 pal = P_CYAN;
     // Shadows (eye sockets, under nose/chin, temple shading) -> deep blue.
@@ -221,12 +222,17 @@ const VERT = /* glsl */ `
     // read). Base mix 0.60 so green survives away from the jaw too.
     float grn = step(0.80, hsh2);
     pal = mix(pal, P_GREEN, grn * (0.72 + 0.28 * jawZone));
-    // White limited to the brightest band AND a smaller subset — a highlight
-    // accent, never a wash. Pick narrowed 28%->20% and mix 0.80->0.65 so white
-    // stops inflating the cyan/white dominance the brief complained about.
-    float hiBand = smoothstep(0.74, 0.92, srcLum);
-    float hiPick = step(0.80, fract(hsh * 7.31));
-    pal = mix(pal, P_WHITE, hiBand * hiPick * 0.65);
+    // White dialed way back (user: "pleasant on the eyes"): brightest-band-only
+    // AND a ~12% subset AND a soft 0.40 mix into an ice-blue tint — a glint,
+    // never a wash. Previous 20%/0.65/neutral-white still inflated the
+    // cyan/white dominance under additive stacking.
+    float hiBand = smoothstep(0.82, 0.97, srcLum);
+    float hiPick = step(0.88, fract(hsh * 7.31));
+    pal = mix(pal, P_WHITE, hiBand * hiPick * 0.40);
+    // Saturation lift: neon-cyberpunk hues stay rich where particles stack.
+    // Pushes each tint ~25% further from its own luminance, clamped to [0,1].
+    float palLum = dot(pal, vec3(0.299, 0.587, 0.114));
+    pal = clamp(mix(vec3(palLum), pal, 1.25), 0.0, 1.0);
 
     vTint = mix(uColor, pal, m);
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
@@ -254,11 +260,11 @@ const FRAG = /* glsl */ `
     float d = length(uv);
     float alpha = smoothstep(0.5, 0.0, d);
     alpha *= alpha;
-    // NN-2/CR-2c: emissive gain trimmed from (0.72 + 0.85·b) — with uLum 1.6 the
-    // old curve peaked at ~3.2× tint and additive stacking clipped dense cores
-    // to white. This holds the face as the dominant emitter while keeping the
-    // cyan hierarchy readable; NEUTRAL tone mapping rolls off what's left.
-    vec3 col = vTint * (0.58 + vBright * 0.62) * uLum;
+    // Emissive gain trimmed again (0.58+0.62b -> 0.46+0.48b): with additive
+    // blending, dense face cores used to sum past 1.0 in all channels and clip
+    // to white. This holds the neon hues saturated at the core — the "pleasant
+    // cyberpunk" read — while NEUTRAL tone mapping rolls off the remainder.
+    vec3 col = vTint * (0.46 + vBright * 0.48) * uLum;
     gl_FragColor = vec4(col, alpha * vBright * 0.9);
   }
 `;
@@ -351,7 +357,7 @@ function RockySphere() {
       uAmp: { value: 0 },
       uTime: { value: 0 },
       // NN-10: luminosity multiplier on the final particle color — CINEMATIC
-      // runs 1.6 for the hotter hologram; OPERATIONS returns it to 1.0 in the
+      // runs 1.45 for the hotter hologram; OPERATIONS returns it to 1.0 in the
       // same branch that drops the Bloom pass. Lerped in useFrame so profile
       // switches don't pop.
       uLum: { value: 1 },
@@ -402,10 +408,11 @@ function RockySphere() {
     u.uMorph.value = m;
     u.uTime.value = t;
     u.uAmp.value = amp;
-    // NN-10: luminosity — CINEMATIC runs the hologram hot (1.6); OPERATIONS
+    // NN-10: luminosity — CINEMATIC runs the hologram hot (1.45, dialed down
+    // from 1.6 so dense cores don't clip toward white); OPERATIONS
     // returns it to 1.0 in the same profile branch that drops the Bloom pass.
     // Lerped so a degrade/recover switch doesn't pop the face brightness.
-    const lumTarget = renderProfile === "cinematic" ? 1.6 : 1.0;
+    const lumTarget = renderProfile === "cinematic" ? 1.45 : 1.0;
     u.uLum.value += (lumTarget - u.uLum.value) * Math.min(1, d * 3);
 
     // Render instrumentation (see src/rocky-globals.d.ts). Explicitly dev-only:
@@ -702,9 +709,9 @@ export default function SphereStage() {
                 hard against pure black, BR2049-style. Threshold raised 0.15 -> 0.42
                 so mid-tone hues (violet jaw, magenta rim, emerald accents) aren't
                 washed toward white by the bloom pass. OPERATIONS drops this pass
-                entirely (same branch as the uLum 1.6 → 1.0 fallback). */}
+                entirely (same branch as the uLum 1.45 → 1.0 fallback). */}
             <Bloom
-              intensity={1.35}
+              intensity={1.0}
               luminanceThreshold={0.42}
               luminanceSmoothing={0.3}
               mipmapBlur
