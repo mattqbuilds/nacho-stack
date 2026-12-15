@@ -5,6 +5,9 @@ import type {
   Approval,
   AuditRow,
   GpuStat,
+  KanbanRollup,
+  KanbanSourceState,
+  KanbanTask,
   LlmStat,
   Mission,
   ServiceStat,
@@ -18,6 +21,26 @@ export interface CpuStat {
   ramUsedGb: number;
   ramTotalGb: number;
   ts: number;
+}
+
+/** Phase D §4: live Hermes kanban collection — strictly separate from the
+ *  mock mission/agent activity. Fields mirror the backend KanbanAdapter
+ *  view exactly; nothing is inferred from unrelated app state. */
+export interface KanbanState {
+  /** Honest source state (Phase D §6): LIVE / STALE / UNAVAILABLE. */
+  sourceState: KanbanSourceState;
+  /** Real task rows from the backend, keyed by their own `id` field. */
+  tasks: KanbanTask[];
+  /** Backend rollup counts, used verbatim when valid. */
+  rollup: KanbanRollup | null;
+  /** Epoch ms of the last successful snapshot (null until first success). */
+  lastSuccessTs: number | null;
+  /** Epoch ms of the last poll attempt (success or failure). */
+  lastAttemptTs: number | null;
+  /** Most recent poll error, or null after a success. */
+  lastError: string | null;
+  /** Backend envelope timestamp (`ts`), for display. */
+  serverTs: string | null;
 }
 
 export interface AppState {
@@ -54,12 +77,58 @@ export interface AppState {
   /** Dev-only deterministic state override (test hook __ROCKY_SET_STATE__). */
   stateOverride: AgentState | null;
   setStateOverride: (s: AgentState | null) => void;
+  /** Phase D: live Hermes kanban from rocky-ops — kept strictly separate from
+   *  the mock mission and the agent presentation state (selectAgentState). */
+  kanban: KanbanState;
+  /** Store a validated backend snapshot; source state becomes LIVE.
+   *  Unchanged task/rollup content keeps the previous references so React
+   *  selectors don't rerender on identical polls. */
+  applyKanbanSnapshot: (snap: {
+    tasks: KanbanTask[];
+    rollup: Record<string, number>;
+    serverTs: string;
+  }) => void;
+  /** Record a poll failure WITHOUT erasing the last successful snapshot:
+   *  UNAVAILABLE until the first success, STALE afterwards (Phase D §6). */
+  markKanbanFailure: (error: string) => void;
   decide: (id: string, decision: "approved" | "rejected") => void;
   ackAlert: (id: string) => void;
   setAuditOpen: (open: boolean) => void;
 }
 
 const t = Date.now();
+
+/** Cheap structural equality on the fields the UI shows — lets identical
+ *  polls keep the same array references (no unnecessary rerenders). */
+function sameTasks(a: KanbanTask[], b: KanbanTask[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x.id !== y.id ||
+      x.title !== y.title ||
+      x.status !== y.status ||
+      x.block_kind !== y.block_kind ||
+      x.assignee !== y.assignee ||
+      x.step !== y.step
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameRollup(a: KanbanRollup | null, b: Record<string, number> | null): boolean {
+  if (a === null || b === null) return a === b;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (const k of ka) {
+    if (a[k] !== b[k]) return false;
+  }
+  return true;
+}
 
 export const useStore = create<AppState>((set) => ({
   agentState: "idle",
@@ -200,6 +269,46 @@ export const useStore = create<AppState>((set) => ({
   chatBusy: false,
   chatError: null,
   stateOverride: null,
+  kanban: {
+    sourceState: "UNAVAILABLE",
+    tasks: [],
+    rollup: null,
+    lastSuccessTs: null,
+    lastAttemptTs: null,
+    lastError: null,
+    serverTs: null,
+  },
+  applyKanbanSnapshot: (snap) =>
+    set((s) => {
+      const now = Date.now();
+      // Keep previous references when content is unchanged → no rerenders.
+      const tasks = sameTasks(s.kanban.tasks, snap.tasks) ? s.kanban.tasks : snap.tasks;
+      const rollup = sameRollup(s.kanban.rollup, snap.rollup)
+        ? s.kanban.rollup
+        : (snap.rollup as KanbanRollup);
+      return {
+        kanban: {
+          sourceState: "LIVE",
+          tasks,
+          rollup,
+          lastSuccessTs: now,
+          lastAttemptTs: now,
+          lastError: null,
+          serverTs: snap.serverTs,
+        },
+      };
+    }),
+  markKanbanFailure: (error) =>
+    set((s) => ({
+      kanban: {
+        ...s.kanban,
+        // A failed poll never erases the last successful snapshot; it only
+        // degrades the honest source state (Phase D §6).
+        sourceState: s.kanban.lastSuccessTs === null ? "UNAVAILABLE" : "STALE",
+        lastAttemptTs: Date.now(),
+        lastError: error,
+      },
+    })),
   setChatActivity: (busy, error = null) => set({ chatBusy: busy, chatError: error }),
   setStateOverride: (s) => set({ stateOverride: s }),
   renderProfile: "cinematic",

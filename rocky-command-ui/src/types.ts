@@ -9,6 +9,7 @@ export type AgentState =
   | "error";
 
 export type Freshness =
+  | "LIVE"
   | "MEASURED"
   | "DERIVED"
   | "ESTIMATED"
@@ -157,3 +158,35 @@ export interface AuditRow {
   action: string;
   outcome: string;
 }
+
+/* ── Phase D: live Hermes kanban source (rocky-ops /api/snapshot) ───────── */
+
+/** One task row exactly as the backend KanbanAdapter serves it (view.tasks[]).
+ *  No invented fields — anything the backend adds later flows through as-is
+ *  via the index signature. */
+export interface KanbanTask {
+  id: string;
+  title: string;
+  status: string;
+  assignee?: string | null;
+  step?: string | null;
+  block_kind?: string | null;
+  created?: string | null;
+  completed?: string | null;
+  [key: string]: unknown;
+}
+
+/** Backend rollup counts (view.rollup) — used verbatim when valid. */
+export interface KanbanRollup {
+  done?: number;
+  blocked?: number;
+  running?: number;
+  total?: number;
+  [key: string]: number | undefined;
+}
+
+/** Honest source state for the live task collection (Phase D §6).
+ *  LIVE        — recent successful backend response.
+ *  STALE       — last success exists but freshness threshold exceeded / poll failed.
+ *  UNAVAILABLE — no usable snapshot has ever been retrieved. */
+export type KanbanSourceState = "LIVE" | "STALE" | "UNAVAILABLE";

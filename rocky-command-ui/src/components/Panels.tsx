@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { useStore } from "../store";
-import type { Freshness } from "../types";
+import type { Freshness, KanbanTask } from "../types";
 
 /* ---------- shared bits ---------- */
 
 const FRESH_COLOR: Record<Freshness, string> = {
+  LIVE: "#00ff9f",
   MEASURED: "#00ff9f",
   DERIVED: "#00e5ff",
   ESTIMATED: "#ffb300",
@@ -238,39 +239,155 @@ export function HardwarePanel() {
 
 /* ---------- Mission panel ---------- */
 
+/** One live kanban row. Blocked rows are visually distinct (crit border +
+ *  badge); `block_kind` is shown only when the backend actually supplies it —
+ *  a null value is reported honestly as "not provided", never invented. */
+function KanbanTaskRow({ t }: { t: KanbanTask }) {
+  const blocked = t.status === "blocked";
+  const running = t.status === "running";
+  return (
+    <li
+      className={`rounded-md border p-1.5 text-[14px] ${
+        blocked
+          ? "border-crit/50 bg-crit/5"
+          : running
+            ? "border-cyan/40 bg-cyan/5"
+            : "border-line/70 bg-bg2/60"
+      }`}
+      data-kanban-task={t.id}
+      data-kanban-status={t.status}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate font-semibold text-t1" title={t.title}>{t.title}</span>
+        <span
+          className={`num shrink-0 rounded px-1.5 text-[12px] font-semibold ${
+            blocked ? "bg-crit/15 text-crit" : running ? "bg-cyan/15 text-cyan pulse-soft" : "bg-ok/10 text-ok"
+          }`}
+        >
+          {t.status}
+        </span>
+      </div>
+      <div className="mt-0.5 flex flex-wrap gap-x-2 text-[12px] text-t2">
+        <span className="num">{t.id}</span>
+        {t.assignee ? <span>assignee {t.assignee}</span> : null}
+        {blocked && (
+          <span className={t.block_kind ? "text-crit" : "text-t2"} title={t.block_kind ? undefined : "backend supplied no block_kind for this task"}>
+            block_kind: {t.block_kind ?? "not provided"}
+          </span>
+        )}
+        {t.step ? <span>step {t.step}</span> : null}
+      </div>
+    </li>
+  );
+}
+
+function KanbanCount({ label, value }: { label: string; value: number | null | undefined }) {
+  return (
+    <div className="rounded-md border border-line/70 bg-bg2/60 px-1 py-0.5 text-center">
+      <div className="num text-[16px] font-semibold text-t1">{value ?? "—"}</div>
+      <div className="text-[11px] text-t2">{label}</div>
+    </div>
+  );
+}
+
 export function MissionPanel() {
   const m = useStore((s) => s.mission);
+  const kanban = useStore((s) => s.kanban);
+  const [showAll, setShowAll] = useState(false);
+
+  const { sourceState, tasks, rollup, lastSuccessTs, lastError } = kanban;
+  const blocked = tasks.filter((t) => t.status === "blocked");
+  const running = tasks.filter((t) => t.status === "running");
+  const done = tasks.filter((t) => t.status === "done");
+  // Prioritized order: blocked first, then running, then done (backend order).
+  const priorityTasks = [...blocked, ...running];
+  const visibleDone = showAll ? done : done.slice(0, 5);
+  const ageS = lastSuccessTs !== null ? Math.round((Date.now() - lastSuccessTs) / 1000) : null;
   const progress = Math.round((m.verified / m.total) * 100);
+
   return (
-    <Panel title="Mission Control" fresh="MOCK">
-      <div className="text-[15px] font-semibold text-t0">{m.title}</div>
-      <div className="text-[14px] text-t1">{m.objective}</div>
-      <div className="flex items-center gap-2">
-        <div className="h-1.5 flex-1 overflow-hidden rounded bg-bg3">
-          <div className="bar-fill h-full bg-ok text-ok transition-all" style={{ width: `${progress}%` }} />
+    <Panel title="Mission Control" fresh={sourceState} ts={lastSuccessTs ?? undefined}>
+      {/* ---- Live Hermes kanban (rocky-ops /api/snapshot) ---- */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12px] font-semibold tracking-wide text-t2">HERMES KANBAN</span>
+        <span className="text-[12px] text-t2">
+          {lastSuccessTs !== null
+            ? `last update ${ageS! < 60 ? `${ageS}s` : `${Math.floor(ageS! / 60)}m`} ago`
+            : "no snapshot retrieved yet"}
+        </span>
+      </div>
+      {lastError && (
+        <div className="truncate text-[12px] text-crit" title={lastError}>
+          last error: {lastError}
         </div>
-        <span className="num text-[14px] text-ok">{progress}%</span>
+      )}
+      <div className="grid grid-cols-4 gap-1">
+        <KanbanCount label="TOTAL" value={rollup?.total ?? null} />
+        <KanbanCount label="DONE" value={rollup?.done ?? null} />
+        <KanbanCount label="BLOCKED" value={rollup?.blocked ?? null} />
+        <KanbanCount label="RUNNING" value={rollup?.running ?? null} />
       </div>
-      <div className="grid grid-cols-2 gap-1 text-[14px]">
-        <span className="text-t2">Stage</span><span className="text-t1">{m.stage}</span>
-        <span className="text-t2">Action</span><span className="text-t1">{m.action}</span>
-        <span className="text-t2">Next</span><span className="text-t1">{m.next}</span>
-        <span className="text-t2">Blocked</span><span className={m.blocked ? "text-crit" : "text-ok"}>{m.blocked ?? "none"}</span>
+      {sourceState === "UNAVAILABLE" && tasks.length === 0 ? (
+        <div className="rounded border border-dashed border-line bg-bg2 p-1.5 text-center text-[13px] text-t2">
+          No Hermes kanban snapshot yet — rocky-ops bridge unreachable.
+        </div>
+      ) : (
+        <>
+          <ol className="flex flex-col gap-1" data-kanban-list>
+            {priorityTasks.map((t) => (
+              <KanbanTaskRow key={t.id} t={t} />
+            ))}
+            {visibleDone.map((t) => (
+              <KanbanTaskRow key={t.id} t={t} />
+            ))}
+          </ol>
+          {done.length > 5 && (
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              className="btn-ghost rounded px-2 py-0.5 text-[12px] text-t2"
+            >
+              {showAll ? "show fewer tasks" : `show all ${tasks.length} tasks`}
+            </button>
+          )}
+        </>
+      )}
+
+      {/* ---- Mock prototype mission — explicitly badged, never live ---- */}
+      <div className="mt-1 border-t border-line/60 pt-1">
+        <div className="mb-1 flex items-center gap-2">
+          <span className="badge-mock rounded px-1.5 text-[11px]">MOCK · PROTOTYPE</span>
+          <span className="text-[11px] text-t2">demo mission — not live data</span>
+        </div>
+        <div className="text-[15px] font-semibold text-t0">{m.title}</div>
+        <div className="text-[14px] text-t1">{m.objective}</div>
+        <div className="flex items-center gap-2">
+          <div className="h-1.5 flex-1 overflow-hidden rounded bg-bg3">
+            <div className="bar-fill h-full bg-ok text-ok transition-all" style={{ width: `${progress}%` }} />
+          </div>
+          <span className="num text-[14px] text-ok">{progress}%</span>
+        </div>
+        <div className="grid grid-cols-2 gap-1 text-[14px]">
+          <span className="text-t2">Stage</span><span className="text-t1">{m.stage}</span>
+          <span className="text-t2">Action</span><span className="text-t1">{m.action}</span>
+          <span className="text-t2">Next</span><span className="text-t1">{m.next}</span>
+          <span className="text-t2">Blocked</span><span className={m.blocked ? "text-crit" : "text-ok"}>{m.blocked ?? "none"}</span>
+        </div>
+        <ol className="flex flex-col gap-1">
+          {m.steps.map((s, i) => (
+            <li key={i} className="flex items-start gap-2 text-[14px]">
+              <span className={
+                s.status === "complete" ? "text-ok" : s.status === "active" ? "text-cyan pulse-soft" : "text-t2"
+              }>
+                {s.status === "complete" ? "●" : s.status === "active" ? "◉" : "○"}
+              </span>
+              <span className={s.status === "waiting" ? "text-t2" : "text-t1"}>
+                {s.label} — {s.detail}
+              </span>
+            </li>
+          ))}
+        </ol>
       </div>
-      <ol className="flex flex-col gap-1">
-        {m.steps.map((s, i) => (
-          <li key={i} className="flex items-start gap-2 text-[14px]">
-            <span className={
-              s.status === "complete" ? "text-ok" : s.status === "active" ? "text-cyan pulse-soft" : "text-t2"
-            }>
-              {s.status === "complete" ? "●" : s.status === "active" ? "◉" : "○"}
-            </span>
-            <span className={s.status === "waiting" ? "text-t2" : "text-t1"}>
-              {s.label} — {s.detail}
-            </span>
-          </li>
-        ))}
-      </ol>
     </Panel>
   );
 }

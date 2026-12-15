@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "./store";
 import { startMockFeed, stopMockFeed } from "./mock/feed";
+import { startSnapshotPolling, stopSnapshotPolling } from "./live/snapshot";
 import SphereStage from "./components/SphereStage";
 import {
   ActivityStream,
@@ -153,7 +154,13 @@ function AuditDrawer() {
 export default function App() {
   useEffect(() => {
     startMockFeed();
-    return () => stopMockFeed();
+    // Phase D: live Hermes kanban polling (rocky-ops /ops/api/snapshot).
+    // Independent of the mock feed — task state never drives agent state.
+    startSnapshotPolling();
+    return () => {
+      stopMockFeed();
+      stopSnapshotPolling();
+    };
   }, []);
 
   // ---- Rocky voice: XTTS server @ 127.0.0.1:59720 via the /tts dev proxy ----
