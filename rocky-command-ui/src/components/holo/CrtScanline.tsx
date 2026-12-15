@@ -1,6 +1,6 @@
 import { BlendFunction, Effect } from "postprocessing";
 import { wrapEffect } from "@react-three/postprocessing";
-import { Uniform } from "three";
+import { Color, Uniform } from "three";
 import type { WebGLRenderer, WebGLRenderTarget } from "three";
 
 /* AC6 tactical holo — animated CRT / optical-glass pass.
@@ -67,7 +67,10 @@ export class CrtScanlineEffect extends Effect {
         ["uTime", new Uniform(0)],
         ["uScan", new Uniform(options.scan ?? 0.16)],
         ["uCurvature", new Uniform(options.curvature ?? 0.06)],
-        ["uTint", new Uniform(options.tint ?? "#37e6ff")],
+        // vec3 uniforms need a Color (or Vector3/sequence) — three's
+        // setValueV3f falls through to uniform3fv for anything else and a
+        // string throws "cannot be converted to a sequence" every frame.
+        ["uTint", new Uniform(new Color(options.tint ?? "#37e6ff"))],
       ]),
     });
   }
