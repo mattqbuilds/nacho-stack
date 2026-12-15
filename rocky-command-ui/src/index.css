@@ -800,3 +800,32 @@ a:hover, .accent-hover:hover { text-shadow: 0 0 8px currentColor; }
   .collapse-wrap { transition: none; }
   aside[class*="transition-[width]"], .rail-tab { transition: none; }
 }
+
+/* --------------------------------------------------------------------------
+   AC6 tactical holo — chamfered HUD frame for the face stage. The cut-corner
+   outline is an inline SVG polygon in SphereStage (non-scaling stroke, so the
+   chamfer stays 1px at any dpr); the TL/BR corner brackets below mirror the
+   stage-bezel bracket language. Purely decorative — pointer-events off, no
+   animation, reduced-motion safe by construction.
+   -------------------------------------------------------------------------- */
+.holo-frame::before,
+.holo-frame::after {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--color-cyan) 55%, transparent);
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--color-cyan) 45%, transparent));
+}
+.holo-frame::before {
+  top: 5px;
+  left: 5px;
+  border-width: 1px 0 0 1px;
+}
+.holo-frame::after {
+  bottom: 5px;
+  right: 5px;
+  border-width: 0 1px 1px 0;
+}

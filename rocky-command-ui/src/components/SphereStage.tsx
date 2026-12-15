@@ -1,6 +1,9 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { EffectComposer, Bloom, ToneMapping, ChromaticAberration } from "@react-three/postprocessing";
+import { EffectComposer, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
+import { HoloCore } from "./holo/HoloCore";
+import { TacticalReticle } from "./holo/TacticalReticle";
+import { HoloEffects } from "./holo/HoloEffects";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useStore, selectAgentState } from "../store";
@@ -604,6 +607,9 @@ function RockySphere() {
     // NN-12: wrapper group carries idle look-around + blink so those transforms
     // never touch the points object's own rotation/scale channels.
     <group ref={groupRef}>
+    {/* AC6 holo: Fresnel-lit low-poly core beneath the particle cloud — rides
+        the face group, so idle look-around/blink carries it with the head. */}
+    <HoloCore />
     <points ref={points}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[cloud.positions, 3]} />
@@ -649,7 +655,15 @@ function CameraFit() {
     const aspect = size.width / Math.max(1, size.height);
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     const FACE_HALF_W = 2.25; // horizontal spread incl. margin (measured from faceData)
-    const FACE_HALF_H = 1.85; // vertical spread incl. bloom-halo margin (~77% face fill)
+    // Vertical spread incl. bloom-halo margin (~77% face fill). NN-6 pans the face
+    // UP by 0.28 when an Ops drawer is open, lifting the crown (y=1.425) to 1.705
+    // above the camera axis. With a constant 1.85 that leaves only 0.145 world
+    // units of headroom, and the bloom halo (measured ~0.15 world units above the
+    // crown) pushed past row 0 — cropping the top of the head. Widen the vertical
+    // fit while the drawer is open so the zoomed-out frame absorbs the pan: the
+    // crown+halo then lands ~0.24 world units (~24-40px) below the top edge.
+    // Closed-drawer framing is unchanged (1.85).
+    const FACE_HALF_H = opsPanelOpen ? 2.1 : 1.85;
     const zDist = Math.max(
       2.9,
       FACE_HALF_W / (tanHalf * aspect),
@@ -666,6 +680,10 @@ export default function SphereStage() {
   const shown: AgentState = useStore(selectAgentState);
   const renderProfile = useStore((s) => s.renderProfile);
   const cinematic = renderProfile === "cinematic";
+  // AC6 holo: unacked crit alerts drive the CA ease + core/reticle red bleed.
+  const alertActive = useStore((s) =>
+    s.alerts.some((a) => !a.ack && a.severity === "crit"),
+  );
   // Dev-only test hook (stripped from production by the DEV gate, consistent with
   // the __ROCKY_RENDER__ surface): lets scripts/ exercise the Operations rendering
   // path deterministically instead of waiting for measured GPU pressure to trip it.
@@ -703,31 +721,13 @@ export default function SphereStage() {
         <color attach="background" args={["#000000"]} />
         <CameraFit />
         <RockySphere />
+        {/* AC6 holo: screen-locked tactical reticle — a sibling of the face
+            group, so idle look-around/blink never drags the HUD. */}
+        <TacticalReticle />
         {cinematic ? (
-          <EffectComposer key="cinematic">
-            {/* NN-2/NN-9: bloom (1.35 @ 0.42 threshold) — dense face cores bloom
-                hard against pure black, BR2049-style. Threshold raised 0.15 -> 0.42
-                so mid-tone hues (violet jaw, magenta rim, emerald accents) aren't
-                washed toward white by the bloom pass. OPERATIONS drops this pass
-                entirely (same branch as the uLum 1.45 → 1.0 fallback). */}
-            <Bloom
-              intensity={1.0}
-              luminanceThreshold={0.42}
-              luminanceSmoothing={0.3}
-              mipmapBlur
-            />
-            {/* NN-9: subtle radial chromatic aberration — neon-noir lens fringe
-                that strengthens toward the frame edge, classic BR2049/Altered
-                Carbon anamorphic signature. */}
-            <ChromaticAberration
-              offset={[0.0008, 0.0005]}
-              radialModulation
-              modulationOffset={0.35}
-            />
-            {/* Roll off HDR additive accumulation instead of clipping to white:
-                keeps dense cores blue/cyan rather than blown-out 255,255,255. */}
-            <ToneMapping mode={ToneMappingMode.NEUTRAL} />
-          </EffectComposer>
+          /* AC6 holo: selective bloom + alert-eased CA + CRT glass pass +
+             NEUTRAL tonemap — see holo/HoloEffects.tsx. */
+          <HoloEffects alertActive={alertActive} />
         ) : (
           // Operations: drop the Bloom pass (the dominant post-process cost).
           // Particles still glow via their own additive shader; face recognition,
@@ -745,6 +745,18 @@ export default function SphereStage() {
       {/* NN-4: stage-local film — scanlines + edge vignette over the face so
           the projection itself carries the CRT/holo texture, not just the page. */}
       <div className="stage-film pointer-events-none absolute inset-0" aria-hidden="true" />
+      {/* AC6 holo: chamfered HUD frame — cut-corner outline + corner brackets. */}
+      <div className="holo-frame pointer-events-none absolute inset-0" aria-hidden="true">
+        <svg className="h-full w-full" preserveAspectRatio="none" viewBox="0 0 100 100">
+          <polygon
+            points="3,0.5 97,0.5 99.5,3 99.5,97 97,99.5 3,99.5 0.5,97 0.5,3"
+            fill="none"
+            stroke="rgba(0,229,255,0.30)"
+            strokeWidth="1"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      </div>
       <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 portrait:hidden">
         <span
           className="num rounded border border-line bg-bg1/80 px-3 py-1 text-[14px] uppercase tracking-widest neon-text"
