@@ -131,15 +131,31 @@ body::before {
 /* Holographic wordmark treatment lives with the .t-app typography rule
    further down (cascade order matters — a later `color` would win). */
 
-/* Frosted glassmorphic HUD panel — thin luminous border, top-edge neon
-   highlight, grounded heavier bottom, faint scanlines (spec: Cards & Panels) */
+/* Armored neon-noir command panel (HUD design system) — angular near-square
+   corners, layered gunmetal deck surface, inset inner border, segmented
+   illuminated top rail, corner brackets + sparing fastener details, and a
+   shadowed base seam for depth. Hierarchy: resting panels carry edge light +
+   depth only; the ambient bloom belongs to hover (state), never the default,
+   so the particle face stays the brightest object on the console. */
 .hud-panel {
   position: relative;
-  /* Wet-surface atmosphere: faint cyan/magenta blooms pooled at panel edges,
-     plus HUD corner brackets — thin cyan (top-left / bottom-left) and
-     magenta (top-right / bottom-right) L-marks, the terminal-frame read
-     that separates this from a flat dark card. */
   background:
+    /* Segmented illuminated rail — cyan power segments with dark gaps along
+       the top edge, just inside the border. System-wide signature strip. */
+    repeating-linear-gradient(90deg,
+      rgba(0, 229, 255, 0.5) 0px, rgba(0, 229, 255, 0.5) 20px,
+      rgba(0, 229, 255, 0.07) 20px, rgba(0, 229, 255, 0.07) 28px)
+      left 1px top 1px / calc(100% - 2px) 2px no-repeat,
+    /* Fasteners — small mechanical dots at top-right / bottom-left, used
+       sparingly; the bracket L-marks own the remaining corners. */
+    radial-gradient(circle 2.5px at right 6px top 6px,
+      rgba(154, 170, 190, 0.5) 0px, rgba(154, 170, 190, 0.5) 1.1px,
+      rgba(6, 8, 12, 0.85) 1.5px, transparent 2.5px),
+    radial-gradient(circle 2.5px at left 6px bottom 6px,
+      rgba(154, 170, 190, 0.5) 0px, rgba(154, 170, 190, 0.5) 1.1px,
+      rgba(6, 8, 12, 0.85) 1.5px, transparent 2.5px),
+    /* HUD corner brackets — thin cyan (top-left / bottom-left) and
+       magenta (top-right / bottom-right) L-marks. */
     linear-gradient(rgba(0, 229, 255, 0.45), rgba(0, 229, 255, 0.45)) left 10px top 10px / 16px 1px no-repeat,
     linear-gradient(rgba(0, 229, 255, 0.45), rgba(0, 229, 255, 0.45)) left 10px top 10px / 1px 16px no-repeat,
     linear-gradient(rgba(255, 45, 149, 0.45), rgba(255, 45, 149, 0.45)) right 10px top 10px / 16px 1px no-repeat,
@@ -148,20 +164,31 @@ body::before {
     linear-gradient(rgba(0, 229, 255, 0.4), rgba(0, 229, 255, 0.4)) left 10px bottom 10px / 1px 16px no-repeat,
     linear-gradient(rgba(255, 45, 149, 0.4), rgba(255, 45, 149, 0.4)) right 10px bottom 10px / 16px 1px no-repeat,
     linear-gradient(rgba(255, 45, 149, 0.4), rgba(255, 45, 149, 0.4)) right 10px bottom 10px / 1px 16px no-repeat,
+    /* Layered gunmetal deck — machined lighter top fading to an obsidian
+       base; replaces the flat single-tone fill for a physical panel read. */
+    linear-gradient(180deg,
+      rgba(52, 60, 74, 0.4) 0%,
+      rgba(26, 31, 42, 0.62) 26%,
+      rgba(13, 16, 24, 0.78) 68%,
+      rgba(9, 11, 17, 0.82) 100%),
+    /* Wet-surface blooms pooled at the edges (CR-1 atmosphere, kept). */
     linear-gradient(0deg, rgba(0, 229, 255, 0.05), transparent 16%),
-    linear-gradient(180deg, rgba(255, 45, 149, 0.03), transparent 10%),
-    rgba(10, 12, 20, 0.78);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(0, 255, 159, 0.18);
-  border-top-color: rgba(0, 255, 159, 0.4);
-  border-radius: 12px;
-  /* CR-1 glow discipline: resting panels get edge light + depth only —
-     the ambient emerald bloom belongs to hover (state), not the default. */
+    linear-gradient(180deg, rgba(255, 45, 149, 0.03), transparent 10%);
+  backdrop-filter: blur(7px) saturate(1.12);
+  -webkit-backdrop-filter: blur(7px) saturate(1.12);
+  border: 1px solid rgba(0, 255, 159, 0.16);
+  border-top-color: rgba(0, 255, 159, 0.3);
+  /* Angular clipped corners — near-square industrial radius, not a rounded
+     glass card. */
+  border-radius: 3px;
   box-shadow:
-    inset 0 1px 0 rgba(0, 255, 159, 0.22),
-    inset 0 -1px 0 rgba(0, 255, 159, 0.08),
-    0 10px 28px rgba(0, 0, 0, 0.55);
+    /* Inset inner border — hairline seam inside the outer edge. */
+    inset 0 0 0 1px rgba(0, 229, 255, 0.05),
+    inset 0 1px 0 rgba(0, 255, 159, 0.2),
+    inset 0 -1px 0 rgba(0, 255, 159, 0.07),
+    /* Base seam depth — panels sit ON the console, not float above it. */
+    inset 0 -14px 30px rgba(0, 0, 0, 0.35),
+    0 8px 22px rgba(0, 0, 0, 0.55);
   transition: border-color 250ms ease, box-shadow 250ms ease;
 }
 .hud-panel:hover {
@@ -176,7 +203,7 @@ body::before {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 12px;
+  border-radius: 2px;
   pointer-events: none;
   background: repeating-linear-gradient(
     0deg,
@@ -209,7 +236,7 @@ body::before {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 12px;
+  border-radius: 2px;
   pointer-events: none;
   opacity: 0.05;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>");
@@ -220,6 +247,7 @@ body::before {
   border-color: rgba(255, 45, 149, 0.38);
   border-top-color: rgba(255, 45, 149, 0.7);
   box-shadow:
+    inset 0 0 0 1px rgba(255, 45, 149, 0.07),
     inset 0 1px 0 rgba(255, 45, 149, 0.5),
     inset 0 0 28px rgba(255, 45, 149, 0.07),
     0 0 26px rgba(255, 45, 149, 0.14),
