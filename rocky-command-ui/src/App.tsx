@@ -175,6 +175,19 @@ export default function App() {
   // Phase 3a: is the comms channel carrying traffic? Idle → compact chat dock
   // and the face stage absorbs the freed portrait space; active → chat grows.
   const [chatActive, setChatActive] = useState(false);
+  // Phase 3b: chat minimizes to its header status strip — the message list,
+  // streaming reader, and TTS keep running while hidden; the freed vertical
+  // space goes back to the face stage. Persisted across reloads (rail-key
+  // convention).
+  const [chatMin, setChatMin] = useState(() => {
+    try { return localStorage.getItem("rocky.chat.min") === "1"; } catch { return false; }
+  });
+  const toggleChatMin = useCallback(() => {
+    setChatMin((v) => {
+      try { localStorage.setItem("rocky.chat.min", v ? "0" : "1"); } catch { /* ignore */ }
+      return !v;
+    });
+  }, []);
   // Rail collapse — panels slide all the way to the screen edge so the face
   // stage owns the full viewport (portrait displays, e.g. Dell S2725QS
   // 2160×3840 @ 120Hz). Persisted across reloads.
@@ -300,9 +313,10 @@ export default function App() {
             /* Phase 3a: idle chat is a compact dock, so the face stage takes
                the freed portrait space uncapped (Phase 4 refines framing).
                Once the channel is active the 44vh cap returns and chat
-               flex-grows for the conversation log. Landscape unchanged. */
+               flex-grows for the conversation log. Landscape unchanged.
+               Phase 3b: a minimized chat also yields uncapped stage space. */
             <div
-              className={`stage-bezel relative min-h-0 flex-1 ${chatActive ? "portrait:max-h-[44vh]" : ""}`}
+              className={`stage-bezel relative min-h-0 flex-1 ${chatActive && !chatMin ? "portrait:max-h-[44vh]" : ""}`}
             >
               <SphereStage />
             </div>
@@ -313,16 +327,22 @@ export default function App() {
           <ChatPanel
             className={chatFull
               ? "min-h-0 flex-1"
-              /* Phase 3a: portrait idle → fixed compact dock (no mission
-                 content, no void); active → flex-grows with min-h guard.
-                 Landscape keeps the fixed dock in both states. */
-              : chatActive
-                ? "h-[210px] 2xl:h-[250px] landscape:shrink-0 portrait:h-auto portrait:min-h-[18vh] portrait:flex-1"
-                : "h-[210px] 2xl:h-[250px] shrink-0 portrait:h-[170px]"}
+              /* Phase 3b: minimized → auto height, header status strip only;
+                 everything below it belongs to the face stage. */
+              : chatMin
+                ? "shrink-0"
+                /* Phase 3a: portrait idle → fixed compact dock (no mission
+                   content, no void); active → flex-grows with min-h guard.
+                   Landscape keeps the fixed dock in both states. */
+                : chatActive
+                  ? "h-[210px] 2xl:h-[250px] landscape:shrink-0 portrait:h-auto portrait:min-h-[18vh] portrait:flex-1"
+                  : "h-[210px] 2xl:h-[250px] shrink-0 portrait:h-[170px]"}
             speaking={speaking}
             onSpeak={speak}
             expanded={chatFull}
             onToggleExpanded={() => setChatFull((v) => !v)}
+            minimized={chatMin}
+            onToggleMin={toggleChatMin}
             onActiveChange={setChatActive}
           />
         </main>

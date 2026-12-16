@@ -277,6 +277,24 @@ body::before {
     0 8px 22px rgba(0, 0, 0, 0.55);
 }
 
+/* Chat dock collapse — grid-rows animation shrinks the message stack +
+   composer to zero while the header strip remains as a status bar. The list
+   stays mounted throughout: history, the streaming reader, and TTS playback
+   are untouched by minimize/restore. */
+.chat-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  min-height: 0;
+  transition: grid-template-rows 280ms ease;
+}
+.chat-collapse > * {
+  overflow: hidden;
+  min-height: 0;
+}
+.chat-collapse--min {
+  grid-template-rows: 0fr;
+}
+
 /* Headings — soft cyan with subtle glow; micro-labels uppercase + tracked */
 .panel-title {
   font-family: var(--font-display);
@@ -847,6 +865,7 @@ a:hover, .accent-hover:hover { text-shadow: 0 0 8px currentColor; }
 @media (prefers-reduced-motion: reduce) {
   .spinner-neon, .scan-bar::after, .pulse-success, .flash-error, .breathe,
   .hud-panel:hover::before { animation: none; }
+  .chat-collapse { transition: none; }
   .stream-cursor { animation: none; opacity: 1; }
   .collapse-wrap { transition: none; }
   aside[class*="transition-[width]"], .rail-tab { transition: none; }

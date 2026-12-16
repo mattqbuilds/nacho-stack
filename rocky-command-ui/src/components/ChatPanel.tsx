@@ -24,6 +24,8 @@ export function ChatPanel({
   onSpeak,
   expanded = false,
   onToggleExpanded,
+  minimized = false,
+  onToggleMin,
   onActiveChange,
 }: {
   className?: string;
@@ -32,10 +34,16 @@ export function ChatPanel({
   /** Full-chat mode: App hides the face stage and gives this panel flex-1. */
   expanded?: boolean;
   onToggleExpanded?: () => void;
+  /** Minimized mode: App shrinks the dock to the header status strip and
+      hands the freed vertical space back to the face stage. The body stays
+      mounted — history, streaming, and TTS are unaffected. */
+  minimized?: boolean;
+  onToggleMin?: () => void;
   /** Phase 3a: reports whether the channel carries traffic so App can keep
       the idle dock compact and hand the freed portrait space to the face. */
   onActiveChange?: (active: boolean) => void;
 }) {
+  const collapsed = !!minimized && !expanded;
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -160,6 +168,28 @@ export function ChatPanel({
               ● VOICE LIVE
             </span>
           )}
+          {busy && (
+            /* Minimize-safe work indicator: the list's RECEIVING badge is
+               hidden while the dock is collapsed, so the header carries it. */
+            <span
+              className="t-status pulse-soft"
+              style={{ color: "var(--color-cyan)", textShadow: "0 0 10px rgba(0,229,255,0.6)" }}
+            >
+              ▒▒▒ RX
+            </span>
+          )}
+          {onToggleMin && !expanded && (
+            <button
+              onClick={onToggleMin}
+              title={minimized ? "Restore chat panel" : "Minimize chat panel"}
+              aria-expanded={!minimized}
+              aria-controls="chat-collapse-body"
+              data-testid="chat-min-toggle"
+              className="t-status rounded border border-line px-2 py-0.5 text-t2 transition-colors hover:border-emerald/50 hover:text-emerald"
+            >
+              {minimized ? "▴ RESTORE" : "▾ MIN"}
+            </button>
+          )}
           <button
             onClick={() => setAutoVoice((v) => !v)}
             title="Auto-speak every reply through Rocky XTTS"
@@ -187,6 +217,16 @@ export function ChatPanel({
         </div>
       </header>
 
+      {/* Collapse wrapper: grid-rows 1fr↔0fr animates the dock down to the
+          header status strip while the body stays mounted — history, the
+          streaming reader, and TTS playback keep running. `inert` keeps the
+          hidden body out of the tab order and off pointer events. */}
+      <div
+        id="chat-collapse-body"
+        className={`chat-collapse flex-1 ${collapsed ? "chat-collapse--min" : ""}`}
+        inert={collapsed}
+      >
+      <div className="flex min-h-0 flex-col gap-2">
       <div ref={listRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
         {msgs.length === 0 && (
           /* Phase 3a: minimal, intentional idle state — one quiet line and a
@@ -275,6 +315,8 @@ export function ChatPanel({
           {busy ? "···" : "SEND"}
         </button>
       </form>
+      </div>
+      </div>
     </section>
   );
 }
