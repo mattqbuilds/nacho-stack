@@ -641,8 +641,9 @@ function RockySphere() {
    only fit left a vertical half-extent of tan(25°)·2.9 ≈ 1.35 < 1.43, so the
    crown touched (and on some canvases crossed) the top edge. FACE_HALF_H = 1.85
    holds the head at ~77% of stage height with room for the bloom halo — the
-   brief's "breathing room, never cropped" — and the vertical term now binds on
-   portrait/near-square canvases where the face is width-fit. */
+   brief's "breathing room, never cropped" — the vertical term binds on landscape
+   (wide) canvases; on portrait the horizontal term binds but is sized to the head
+   subject, not the stray field (see FACE_HALF_W below). */
 function CameraFit() {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
@@ -654,7 +655,15 @@ function CameraFit() {
     if (!(cam instanceof THREE.PerspectiveCamera)) return;
     const aspect = size.width / Math.max(1, size.height);
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
-    const FACE_HALF_W = 2.25; // horizontal spread incl. margin (measured from faceData)
+    // Head-subject fit, not stray-field fit. The cloud measures x ∈ [-2.26, 2.60],
+    // but the head *subject* (98% of face-band density) ends at |x| ≈ 1.68; beyond
+    // that is a sparse stray/bokeh field (~2% of particles — the floating rings).
+    // Fitting the stray field (old 2.25) over-zoomed-out narrow portrait canvases,
+    // shrinking the head to ~41% of stage height. 1.85 = 98th-pct + bloom halo
+    // (matches FACE_HALF_H), so portrait zooms to the head and the sparse strays
+    // bleed off the narrow edges. Landscape is unaffected: the vertical term binds
+    // there (aspect ≥ ~1.2), and the wider frame still shows the full field.
+    const FACE_HALF_W = 1.85;
     // Vertical spread incl. bloom-halo margin (~77% face fill). NN-6 pans the face
     // UP by 0.28 when an Ops drawer is open, lifting the crown (y=1.425) to 1.705
     // above the camera axis. With a constant 1.85 that leaves only 0.145 world
