@@ -483,7 +483,11 @@ export function ApprovalsPanel() {
   const decide = useStore((s) => s.decide);
   const pending = approvals.filter((a) => a.status === "pending");
   return (
-    <Panel title={`Approvals (${pending.length} pending)`} fresh="MOCK" className="hud-panel--magenta" id="approvals">
+    /* Approvals = high-risk surface: crimson critical variant (HUD design
+       system hierarchy — primary emerald, secondary magenta, critical
+       crimson). Pending decisions must read as the hottest thing on the
+       left rail. */
+    <Panel title={`Approvals (${pending.length} pending)`} fresh="MOCK" className="hud-panel--crit" id="approvals">
       {pending.length === 0 && <div className="text-[14px] text-t2">No pending approvals</div>}
       {pending.map((a) => (
         <div key={a.id} className={`rounded-r-sm border border-l-4 p-2 ${a.risk === "high" ? "border-crit/40 border-l-crit bg-crit/[0.07] crit-shimmer" : "border-line border-l-cyan/60 bg-bg2"}`}>

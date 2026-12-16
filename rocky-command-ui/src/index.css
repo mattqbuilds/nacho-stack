@@ -254,6 +254,29 @@ body::before {
     0 10px 28px rgba(0, 0, 0, 0.55);
 }
 
+/* Critical variant — crimson perimeter for high-risk surfaces (approvals,
+   failure states). Panel hierarchy reads: primary = emerald, secondary =
+   magenta, critical = crimson. The segmented rail stays cyan so the power
+   rail remains a system-wide signature, not a per-panel color. */
+.hud-panel--crit {
+  border-color: rgba(255, 41, 87, 0.32);
+  border-top-color: rgba(255, 41, 87, 0.55);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 41, 87, 0.07),
+    inset 0 1px 0 rgba(255, 41, 87, 0.35),
+    inset 0 -1px 0 rgba(255, 41, 87, 0.1),
+    inset 0 -14px 30px rgba(0, 0, 0, 0.35),
+    0 8px 22px rgba(0, 0, 0, 0.55);
+}
+.hud-panel--crit:hover {
+  border-color: rgba(255, 41, 87, 0.55);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 41, 87, 0.1),
+    inset 0 1px 0 rgba(255, 41, 87, 0.5),
+    0 0 18px rgba(255, 41, 87, 0.1),
+    0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
 /* Headings — soft cyan with subtle glow; micro-labels uppercase + tracked */
 .panel-title {
   font-family: var(--font-display);
