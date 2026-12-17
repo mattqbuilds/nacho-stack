@@ -86,6 +86,7 @@ export function ChatPanel({
   className = "",
   speaking,
   onSpeak,
+  onStopSpeak,
   expanded = false,
   onToggleExpanded,
   minimized = false,
@@ -95,6 +96,8 @@ export function ChatPanel({
   className?: string;
   speaking: boolean;
   onSpeak: (text: string) => Promise<void>;
+  /** Hard-stops current voice playback (token bump + audio kill in App). */
+  onStopSpeak?: () => void;
   /** Full-chat mode: App hides the face stage and gives this panel flex-1. */
   expanded?: boolean;
   onToggleExpanded?: () => void;
@@ -212,11 +215,12 @@ export function ChatPanel({
         );
       }
       if (autoVoice) {
-        try {
-          await onSpeak(full);
-        } catch {
-          setErr("TTS link down — start the Rocky voice server (rocky_say.py --server start)");
-        }
+        // Fire-and-forget: TTS playback must NOT hold the composer busy —
+        // the user can type (and interrupt with a new transmit) while Rocky
+        // is still talking. A fresh speak() supersedes the old one anyway.
+        void onSpeak(full).catch(() =>
+          setErr("TTS link down — start the Rocky voice server (rocky_say.py --server start)")
+        );
       }
       useStore.getState().setChatActivity(false, null);
     } catch (e) {
@@ -239,12 +243,18 @@ export function ChatPanel({
         <h2 className="panel-title truncate">Chat · Local Link</h2>
         <div className="flex items-center gap-2">
           {speaking && (
-            <span
-              className="t-status pulse-soft"
-              style={{ color: "var(--color-magenta)", textShadow: "0 0 10px rgba(255,45,149,0.7)" }}
+            <button
+              onClick={() => {
+                clickTick();
+                setReplayIdx(null);
+                onStopSpeak?.();
+              }}
+              title="Stop voice playback"
+              data-testid="chat-stop"
+              className="ac-stop t-status"
             >
-              ● VOICE LIVE
-            </span>
+              ■ STOP VOICE
+            </button>
           )}
           {busy && (
             /* Minimize-safe work indicator: the list's RECEIVING badge is
@@ -349,14 +359,20 @@ export function ChatPanel({
                 <button
                   onClick={() => {
                     clickTick();
+                    // Toggle semantics: clicking the playing message's tab stops it.
+                    if (replayIdx === i && speaking) {
+                      setReplayIdx(null);
+                      onStopSpeak?.();
+                      return;
+                    }
                     setReplayIdx(i);
                     onSpeak(m.content)
                       .catch(() => setErr("TTS link down — start the Rocky voice server"))
                       .finally(() => setReplayIdx(null));
                   }}
                   className="ac-replay"
-                  title="Replay this reply through Rocky"
-                  aria-label={`Replay voice for message ${fmtClock(m.ts)}`}
+                  title={replayIdx === i && speaking ? "Stop voice playback" : "Replay this reply through Rocky"}
+                  aria-label={replayIdx === i && speaking ? "Stop voice" : `Replay voice for message ${fmtClock(m.ts)}`}
                   data-testid="chat-replay"
                 >
                   <span className="ac-wave" aria-hidden="true">
@@ -371,6 +387,8 @@ export function ChatPanel({
                   REPLAY
                 </button>
               )}
+              {/* Live voice state: the STOP control lives in the header while
+                  speaking; keep a dot readout here too for the docked context. */}
             </div>
             <div className="t-msg whitespace-pre-wrap">
               {m.content || (

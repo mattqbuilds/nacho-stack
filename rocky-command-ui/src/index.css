@@ -1134,9 +1134,37 @@ a:hover, .accent-hover:hover { text-shadow: 0 0 8px currentColor; }
   transform-origin: bottom;
 }
 
+/* ── STOP VOICE: hard magenta interrupt control (header) ─────────────── */
+.ac-stop {
+  border-radius: 0;
+  border: 1px solid rgba(255, 45, 149, 0.7);
+  background: rgba(255, 45, 149, 0.1);
+  color: var(--color-magenta);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  padding: 2px 10px;
+  /* Inverted chevron — tail right, pointing left at the STOP glyph. */
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 7px 100%, 0 50%);
+  transition: background 70ms steps(2, end), color 70ms steps(2, end),
+    border-color 70ms steps(2, end);
+  animation: ac-stop-blink 900ms steps(2, end) infinite;
+}
+.ac-stop:hover {
+  background: rgba(255, 45, 149, 0.25);
+}
+.ac-stop:active {
+  background: rgba(255, 45, 149, 0.9);
+  color: #1a0410;
+}
+@keyframes ac-stop-blink {
+  0%, 100% { border-color: rgba(255, 45, 149, 0.7); }
+  50%      { border-color: rgba(255, 45, 149, 0.25); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ac-composer--fire,
-  .ac-wave-bar--on {
+  .ac-wave-bar--on,
+  .ac-stop {
     animation: none;
   }
 }

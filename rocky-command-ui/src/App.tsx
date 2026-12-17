@@ -168,6 +168,10 @@ export default function App() {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const ampTimerRef = useRef<number | null>(null);
   const speakToken = useRef(0);
+  // Resolver for the currently-playing chunk's playback promise — stopSpeak()
+  // invokes it so a paused audio element can't leave the speak() loop pending
+  // forever (onended never fires on pause).
+  const audioResolveRef = useRef<(() => void) | null>(null);
   const [speaking, setSpeaking] = useState(false);
   // Phase 1: full-chat mode — chat takes the whole center column and the
   // face stage yields; toggled from the Chat header, back to the face dock.
@@ -212,6 +216,27 @@ export default function App() {
       ampTimerRef.current = null;
     }
   };
+
+  // Comms STOP: supersedes the running speak() loop (token bump), kills
+  // playback, and resets the voice state — the in-flight speak() promise
+  // resolves promptly so callers awaiting it unblock.
+  const stopSpeak = useCallback(() => {
+    speakToken.current++;
+    const a = audioRef.current;
+    audioRef.current = null;
+    if (a) {
+      a.onended = null;
+      a.onerror = null;
+      a.pause();
+    }
+    // Unblock the pending chunk promise so the superseded speak() loop exits.
+    const resolve = audioResolveRef.current;
+    audioResolveRef.current = null;
+    resolve?.();
+    stopAmpTimer();
+    setSpeaking(false);
+    useStore.setState({ ttsSpeaking: false, ttsAmp: 0 });
+  }, []);
 
   const speak = useCallback(async (text: string) => {
     // Strip markdown-ish noise so XTTS doesn't read out asterisks/brackets.
@@ -273,8 +298,9 @@ export default function App() {
           const a = new Audio(url);
           audioRef.current?.pause();
           audioRef.current = a;
-          a.onended = () => { URL.revokeObjectURL(url); resolve(); };
-          a.onerror = () => { URL.revokeObjectURL(url); reject(new Error("audio playback failed")); };
+          a.onended = () => { audioResolveRef.current = null; URL.revokeObjectURL(url); resolve(); };
+          a.onerror = () => { audioResolveRef.current = null; URL.revokeObjectURL(url); reject(new Error("audio playback failed")); };
+          audioResolveRef.current = resolve;
           startLipSync(a);
           void a.play().catch(reject);
         });
@@ -339,6 +365,7 @@ export default function App() {
                   : "h-[210px] 2xl:h-[250px] shrink-0 portrait:h-[170px]"}
             speaking={speaking}
             onSpeak={speak}
+            onStopSpeak={stopSpeak}
             expanded={chatFull}
             onToggleExpanded={() => setChatFull((v) => !v)}
             minimized={chatMin}
