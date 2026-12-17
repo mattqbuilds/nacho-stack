@@ -18,6 +18,52 @@ function fmtClock(ts: number): string {
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
+/** Consume an SSE chat-completion stream, reporting each content snapshot via
+ *  onDelta. Returns the accumulated text plus finish_reason/usage of the last
+ *  chunk — used for empty-reply triage (queue contention / reasoning budget). */
+async function readChatStream(
+  res: Response,
+  onDelta: (snap: string) => void
+): Promise<{
+  full: string;
+  lastFinish: string | null;
+  lastUsage: { completion_tokens_details?: { reasoning_tokens?: number } } | null;
+}> {
+  const reader = res.body!.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  let full = "";
+  let lastFinish: string | null = null;
+  let lastUsage: { completion_tokens_details?: { reasoning_tokens?: number } } | null = null;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop() ?? "";
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (payload === "[DONE]") continue;
+      try {
+        const j = JSON.parse(payload);
+        const choice = j?.choices?.[0];
+        if (choice?.finish_reason) lastFinish = choice.finish_reason;
+        if (j.usage) lastUsage = j.usage;
+        const delta = choice?.delta?.content;
+        if (typeof delta === "string" && delta) {
+          full += delta;
+          onDelta(full);
+        }
+      } catch {
+        /* ignore partial frames */
+      }
+    }
+  }
+  return { full, lastFinish, lastUsage };
+}
+
 export function ChatPanel({
   className = "",
   speaking,
@@ -87,55 +133,60 @@ export function ChatPanel({
         /* strata unreachable — the chat call below surfaces the error */
       }
 
-      const res = await fetch("/llm/v1/chat/completions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          stream: true,
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            ...history.slice(-13).map(({ role, content }) => ({ role, content })),
-          ],
-        }),
-      });
-      if (!res.ok || !res.body) throw new Error(`LLM link down (HTTP ${res.status})`);
-
-      setMsgs((m) => [...m, { role: "assistant", content: "", ts: Date.now() }]);
-
-      const reader = res.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
+      // Transient guard (2026-12-17): the local engine can end a stream with
+      // zero content under queue contention or reasoning-budget exhaustion
+      // (finish_reason=length while reasoning_tokens eat the budget). Retry
+      // once with a fresh stream before declaring failure, and surface the
+      // engine's finish_reason/usage when it truly returns nothing.
       let full = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lines = buf.split("\n");
-        buf = lines.pop() ?? "";
-        for (const raw of lines) {
-          const line = raw.trim();
-          if (!line.startsWith("data:")) continue;
-          const payload = line.slice(5).trim();
-          if (payload === "[DONE]") continue;
-          try {
-            const delta = JSON.parse(payload)?.choices?.[0]?.delta?.content;
-            if (typeof delta === "string" && delta) {
-              full += delta;
-              const snap = full;
-              setMsgs((m) => {
-                const copy = [...m];
-                copy[copy.length - 1] = { ...copy[copy.length - 1], content: snap };
-                return copy;
-              });
-            }
-          } catch {
-            /* ignore partial frames */
-          }
+      let lastFinish: string | null = null;
+      let lastUsage: { completion_tokens_details?: { reasoning_tokens?: number } } | null = null;
+      for (let attempt = 1; ; attempt++) {
+        full = "";
+        lastFinish = null;
+        lastUsage = null;
+        const res = await fetch("/llm/v1/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            stream: true,
+            messages: [
+              { role: "system", content: SYSTEM_PROMPT },
+              ...history.slice(-13).map(({ role, content }) => ({ role, content })),
+            ],
+          }),
+        });
+        if (!res.ok || !res.body) throw new Error(`LLM link down (HTTP ${res.status})`);
+
+        if (attempt === 1) {
+          setMsgs((m) => [...m, { role: "assistant", content: "", ts: Date.now() }]);
         }
+        const out = await readChatStream(res, (snap) => {
+          setMsgs((m) => {
+            const copy = [...m];
+            copy[copy.length - 1] = { ...copy[copy.length - 1], content: snap };
+            return copy;
+          });
+        });
+        full = out.full;
+        lastFinish = out.lastFinish;
+        lastUsage = out.lastUsage;
+        if (full.trim() || attempt >= 2) break;
       }
 
-      if (!full.trim()) throw new Error("empty reply from model");
+      if (!full.trim()) {
+        const rt = lastUsage?.completion_tokens_details?.reasoning_tokens;
+        const why = [
+          lastFinish ? `finish_reason=${lastFinish}` : null,
+          rt ? `reasoning_tokens=${rt}` : null,
+        ]
+          .filter(Boolean)
+          .join(", ");
+        throw new Error(
+          `empty reply from model${why ? ` (${why})` : ""} — engine returned no content; one retry also came back empty`
+        );
+      }
       if (autoVoice) {
         try {
           await onSpeak(full);
