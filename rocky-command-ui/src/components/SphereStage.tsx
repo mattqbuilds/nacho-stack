@@ -1,8 +1,6 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { EffectComposer, ToneMapping } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
-import { HoloCore } from "./holo/HoloCore";
-import { TacticalReticle } from "./holo/TacticalReticle";
 import { HoloEffects } from "./holo/HoloEffects";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -607,9 +605,9 @@ function RockySphere() {
     // NN-12: wrapper group carries idle look-around + blink so those transforms
     // never touch the points object's own rotation/scale channels.
     <group ref={groupRef}>
-    {/* AC6 holo: Fresnel-lit low-poly core beneath the particle cloud — rides
-        the face group, so idle look-around/blink carries it with the head. */}
-    <HoloCore />
+    {/* §3 face exclusion zone: the AC6 holo core orb was REMOVED (redesign
+        brief 2026-12-17) — its additive Fresnel glow occluded the nose/mouth.
+        Nothing may overlap the face; composition returns in Stage C/D. */}
     <points ref={points}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[cloud.positions, 3]} />
@@ -730,9 +728,10 @@ export default function SphereStage() {
         <color attach="background" args={["#000000"]} />
         <CameraFit />
         <RockySphere />
-        {/* AC6 holo: screen-locked tactical reticle — a sibling of the face
-            group, so idle look-around/blink never drags the HUD. */}
-        <TacticalReticle />
+        {/* §3 face exclusion zone: the orbital telemetry reticle was REMOVED
+            (redesign brief 2026-12-17) — its ring/ticks/hoop crossed the head
+            silhouette. Edge-safe framing returns with the Stage C/D
+            composition; nothing decorative may overlap the face. */}
         {cinematic ? (
           /* AC6 holo: selective bloom + alert-eased CA + CRT glass pass +
              NEUTRAL tonemap — see holo/HoloEffects.tsx. */

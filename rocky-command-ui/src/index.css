@@ -760,15 +760,23 @@ button:active { transform: scale(0.97); filter: brightness(1.15); }
         color-mix(in srgb, var(--color-cyan) 4%, transparent) 0 1px,
         transparent 1px 44px
       );
+    /* Face exclusion hole (brief §3.8): the mask punches a transparent
+       region over the protected face zone, so the rings/grid survive ONLY
+       outside the head silhouette — effects adapt around the face, never
+       the other way round. */
     -webkit-mask-image: radial-gradient(
       ellipse 92% 88% at 50% 47%,
-      black 30%,
-      transparent 80%
+      transparent 0,
+      transparent 52%,
+      black 66%,
+      transparent 90%
     );
     mask-image: radial-gradient(
       ellipse 92% 88% at 50% 47%,
-      black 30%,
-      transparent 80%
+      transparent 0,
+      transparent 52%,
+      black 66%,
+      transparent 90%
     );
   }
 }
