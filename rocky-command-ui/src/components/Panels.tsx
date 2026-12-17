@@ -180,7 +180,7 @@ export function LLMPanel() {
   const llm = useStore((s) => s.llm);
   const pct = ((llm.contextUsed / llm.contextMax) * 100).toFixed(1);
   return (
-    <Panel title="LLM Telemetry" fresh="MOCK" ts={llm.ts}>
+    <Panel title="LLM Telemetry" fresh="MOCK" ts={llm.ts} className="hud-panel--violet">
       <div className="grid grid-cols-3 gap-x-2 gap-y-0.5">
         <Stat label="Gen" value={llm ? llm.genTokS.toFixed(1) : "—"} unit="tok/s" />
         <Stat label="Prefill" value={llm.prefillTokS.toFixed(0)} unit="tok/s" />
@@ -189,7 +189,8 @@ export function LLMPanel() {
         <Stat label="Queue" value={llm.queue} warn={llm.queue > 0} />
         <Stat label="Errors" value={llm.errors} warn={llm.errors > 0} />
       </div>
-      <div>
+      {/* Stage C §4: context gauge sits in a recessed instrumentation well. */}
+      <div className="well rounded-sm px-2 py-1">
         <div className="mb-0.5 flex justify-between text-[14px] text-t2">
           <span>Context {llm.contextUsed.toLocaleString()} / {llm.contextMax.toLocaleString()} ({pct}%)</span>
           <span>KV {llm.kvUsedPct.toFixed(0)}%</span>
@@ -214,7 +215,11 @@ export function HardwarePanel() {
   return (
     <Panel title="Hardware" fresh="MOCK" ts={gpus[0]?.ts}>
       {gpus.map((g) => (
-        <div key={g.name} className="rounded-md border border-line/70 bg-bg2/60 p-1.5">
+        <div key={g.name} className={`rounded-md border p-1.5 ${
+          /* Stage C §4: per-GPU bays — emerald when healthy, crimson when hot
+             or throttled. Health color is semantic, never decorative. */
+          g.temp > 75 || g.throttle ? "border-crit/50 bg-crit/5" : "border-emerald/30 bg-bg2/60"
+        }`}>
           <div className="mb-0.5 flex items-center justify-between gap-2">
             <span className="text-[14px] font-semibold text-t1">{g.name}</span>
             {g.throttle && <span className="text-[14px] text-crit">{g.throttle}</span>}
@@ -231,7 +236,8 @@ export function HardwarePanel() {
       <div className="grid grid-cols-3 gap-2 text-[14px] text-t1">
         <span>CPU {cpu.pct}%</span>
         <span>RAM {cpu.ramUsedGb.toFixed(1)}/{cpu.ramTotalGb} GB</span>
-        <span className="text-crit">Per-proc VRAM: UNAVAILABLE</span>
+        {/* Stage C §4: unavailable telemetry is hatched, never fabricated. */}
+        <span className="hatch rounded-sm px-1 text-crit">Per-proc VRAM: UNAVAILABLE</span>
       </div>
     </Panel>
   );
@@ -261,7 +267,7 @@ function KanbanTaskRow({ t }: { t: KanbanTask }) {
         <span className="truncate font-semibold text-t1" title={t.title}>{t.title}</span>
         <span
           className={`num shrink-0 rounded px-1.5 text-[12px] font-semibold ${
-            blocked ? "bg-crit/15 text-crit" : running ? "bg-cyan/15 text-cyan pulse-soft" : "bg-ok/10 text-ok"
+            blocked ? "bg-crit/15 text-crit" : running ? "bg-cyan/15 text-cyan" : "bg-ok/10 text-ok"
           }`}
         >
           {t.status}
@@ -306,7 +312,7 @@ export function MissionPanel() {
   const progress = Math.round((m.verified / m.total) * 100);
 
   return (
-    <Panel title="Mission Control" fresh={sourceState} ts={lastSuccessTs ?? undefined}>
+    <Panel title="Mission Control" fresh={sourceState} ts={lastSuccessTs ?? undefined} className="hud-panel--cyan">
       {/* ---- Live Hermes kanban (rocky-ops /api/snapshot) ---- */}
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] font-semibold tracking-wide text-t2">HERMES KANBAN</span>
@@ -370,14 +376,21 @@ export function MissionPanel() {
         <div className="grid grid-cols-2 gap-1 text-[14px]">
           <span className="text-t2">Stage</span><span className="text-t1">{m.stage}</span>
           <span className="text-t2">Action</span><span className="text-t1">{m.action}</span>
-          <span className="text-t2">Next</span><span className="text-t1">{m.next}</span>
           <span className="text-t2">Blocked</span><span className={m.blocked ? "text-crit" : "text-ok"}>{m.blocked ?? "none"}</span>
+        </div>
+        {/* Stage C §4: the next action reads as the mission's primary
+            instrument — a recessed well with a cyan (active/data) value. */}
+        <div className="well rounded-sm px-2 py-1 text-[14px]">
+          <span className="t-label mr-1.5">Next</span>
+          <span className="text-cyan">{m.next}</span>
         </div>
         <ol className="flex flex-col gap-1">
           {m.steps.map((s, i) => (
             <li key={i} className="flex items-start gap-2 text-[14px]">
               <span className={
-                s.status === "complete" ? "text-ok" : s.status === "active" ? "text-cyan pulse-soft" : "text-t2"
+                /* Stage C §8 motion budget: no ambient loop here — the active
+                   step is marked by the ◉ glyph + cyan color only. */
+                s.status === "complete" ? "text-ok" : s.status === "active" ? "text-cyan" : "text-t2"
               }>
                 {s.status === "complete" ? "●" : s.status === "active" ? "◉" : "○"}
               </span>
@@ -409,7 +422,7 @@ export function VoicePanel() {
       </div>
       <div className="text-[14px] text-t1">
         {v.ttsEngine} · playback: <span className={v.playback === "playing" ? "text-ok" : "text-t2"}>{v.playback}</span>
-        <span className="text-crit"> · mic: UNAVAILABLE</span>
+        <span className="hatch rounded-sm px-1 text-crit"> · mic: UNAVAILABLE</span>
       </div>
       <div className="flex h-4 items-end gap-px">
         {ampHist.map((a, i) => (
@@ -427,8 +440,10 @@ export function VisionPanel() {
   const staleMin = v.lastCaptureTs ? Math.round((Date.now() - v.lastCaptureTs) / 60000) : null;
   return (
     <Panel title="Vision Ops" fresh={v.stale ? "STALE" : "MOCK"} ts={v.ts}>
-      <div className="flex h-8 items-center justify-center rounded border border-dashed border-line bg-bg2 text-[14px] text-t2">
-        No screenshot in Phase 1 mock
+      {/* Stage C §4: no capture source connected — hatched absence, not a
+          fabricated frame. Mock telemetry below stays badged MOCK in header. */}
+      <div className="hatch flex h-8 items-center justify-center rounded border border-dashed border-line bg-bg2 text-[13px] tracking-widest text-t2">
+        NO SOURCE CONNECTED
       </div>
       <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[14px]">
         <span className="truncate text-t2">Service <span className="text-t1">{v.service}</span></span>
@@ -457,8 +472,18 @@ export function ActivityStream() {
         {events.map((e) => (
           <div key={e.id} className="rounded border border-line bg-bg2 px-2 py-1.5 text-[14px] transition-colors hover:border-cyan/30">
             <div className="flex items-center justify-between">
-              <span className="num font-semibold text-cyan">{e.tool}</span>
-              <span className="num text-t2">
+              <span className="flex min-w-0 items-center gap-1.5">
+                {/* Stage C §4: verification state dot — emerald pass, crimson
+                    fail, amber pending. Static (motion budget §8). */}
+                <span
+                  className={`glow-dot inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
+                    e.verification === "pass" ? "bg-emerald" : e.verification === "fail" ? "bg-crit" : "bg-warn"
+                  }`}
+                  style={e.verification === "pass" ? { background: "#00ff9f" } : e.verification === "fail" ? { background: "#ff2957" } : { background: "#ffb300" }}
+                />
+                <span className="num truncate font-semibold text-cyan">{e.tool}</span>
+              </span>
+              <span className="num shrink-0 text-t2">
                 {new Date(e.ts).toLocaleTimeString()} · {e.durationMs} ms
               </span>
             </div>
@@ -488,6 +513,14 @@ export function ApprovalsPanel() {
        crimson). Pending decisions must read as the hottest thing on the
        left rail. */
     <Panel title={`Approvals (${pending.length} pending)`} fresh="MOCK" className="hud-panel--crit" id="approvals">
+      {/* Stage C §4: pending decisions get a recessed count well in caution
+          amber — the panel frame stays crimson, the count reads as caution. */}
+      {pending.length > 0 && (
+        <div className="well flex items-baseline justify-center gap-2 rounded-sm px-2 py-1">
+          <span className="num text-[20px] font-semibold text-warn">{pending.length}</span>
+          <span className="t-label">Awaiting decision</span>
+        </div>
+      )}
       {pending.length === 0 && <div className="text-[14px] text-t2">No pending approvals</div>}
       {pending.map((a) => (
         <div key={a.id} className={`rounded-r-sm border border-l-4 p-2 ${a.risk === "high" ? "border-crit/40 border-l-crit bg-crit/[0.07] crit-shimmer" : "border-line border-l-cyan/60 bg-bg2"}`}>

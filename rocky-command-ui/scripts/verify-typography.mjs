@@ -91,7 +91,8 @@ for (const [w, h, label] of RES) {
     [".t-stat-lg tabular-nums", r["t-stat-lg"].tabNums.includes("tabular-nums")],
     [".t-meta tabular-nums", r["t-meta"].tabNums.includes("tabular-nums")],
     [".t-stat-lg glow", r["t-stat-lg"].glow !== "none"],
-    ["label tracking 0.12em", r["t-label"].tracking === "1.44px"],
+    // Stage C §3 scale: label 11px × 0.12em = 1.32px (was 1.44px @ 12px).
+    ["label tracking 0.12em", r["t-label"].tracking === "1.32px"],
     ["status tracking 0.12em", r["t-status"].tracking === "1.44px"],
     ["title tracking 0.06em", r["panel-title"].tracking === "0.78px"],
     ["no vertical overflow", m.overflowY <= 0],

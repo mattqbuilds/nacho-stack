@@ -178,9 +178,20 @@ body::before {
   -webkit-backdrop-filter: blur(7px) saturate(1.12);
   border: 1px solid rgba(0, 255, 159, 0.16);
   border-top-color: rgba(0, 255, 159, 0.3);
-  /* Angular clipped corners — near-square industrial radius, not a rounded
-     glass card. */
-  border-radius: 3px;
+  /* Stage C §4: angular silhouette — 10px chamfers on two opposite corners
+     (TL + BR), never a uniform radius. The 10px-offset corner brackets and
+     fasteners sit inside the cut, so the machine language survives the clip.
+     clip-path also clips the outer drop shadow; depth reads from the inset
+     seams alone — panels sit ON the console, they don't float. */
+  border-radius: 0;
+  clip-path: polygon(
+    10px 0,
+    100% 0,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    0 100%,
+    0 10px
+  );
   box-shadow:
     /* Inset inner border — hairline seam inside the outer edge. */
     inset 0 0 0 1px rgba(0, 229, 255, 0.05),
@@ -277,6 +288,70 @@ body::before {
     0 8px 22px rgba(0, 0, 0, 0.55);
 }
 
+/* Stage C §4 panel differentiation — accent variants keep the shared cyan
+   power rail (the rail stays a system-wide signature); only the border and
+   inset seam shift hue. Cyan = Mission Control (active/data role). */
+.hud-panel--cyan {
+  border-color: rgba(0, 229, 255, 0.22);
+  border-top-color: rgba(0, 229, 255, 0.45);
+}
+.hud-panel--cyan:hover {
+  border-color: rgba(0, 229, 255, 0.45);
+}
+
+/* Violet = AI Core / neural role (spec §2 color semantics). */
+.hud-panel--violet {
+  border-color: rgba(124, 77, 255, 0.26);
+  border-top-color: rgba(124, 77, 255, 0.5);
+  box-shadow:
+    inset 0 0 0 1px rgba(124, 77, 255, 0.06),
+    inset 0 1px 0 rgba(124, 77, 255, 0.38),
+    inset 0 -1px 0 rgba(124, 77, 255, 0.1),
+    inset 0 -14px 30px rgba(0, 0, 0, 0.35),
+    0 8px 22px rgba(0, 0, 0, 0.55);
+}
+.hud-panel--violet:hover {
+  border-color: rgba(124, 77, 255, 0.5);
+  box-shadow:
+    inset 0 0 0 1px rgba(124, 77, 255, 0.1),
+    inset 0 1px 0 rgba(124, 77, 255, 0.55),
+    0 0 18px rgba(124, 77, 255, 0.1),
+    0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+/* Comms dock role (spec §5) — magenta edge light marks the communications
+   console; the only dock with a voice-role accent. */
+.hud-panel--comms {
+  border-top-color: rgba(255, 45, 149, 0.5);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 45, 149, 0.05),
+    inset 0 1px 0 rgba(255, 45, 149, 0.4),
+    inset 0 -1px 0 rgba(255, 45, 149, 0.1),
+    inset 0 -14px 30px rgba(0, 0, 0, 0.35),
+    0 8px 22px rgba(0, 0, 0, 0.55),
+    0 0 26px rgba(255, 45, 149, 0.07);
+}
+
+/* Stage C §4: recessed instrumentation well — telemetry values sit in a
+   darker inset so readouts read as instruments, not text on cards. Pair with
+   a border utility for the 1px inset line edge. */
+.well {
+  background: var(--color-bg1);
+  box-shadow:
+    inset 0 1px 4px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.22);
+}
+
+/* Stage C §4: hatch pattern for stale/unavailable telemetry — never fabricate
+   a reading; show the absence. */
+.hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(107, 122, 148, 0.12) 0 5px,
+    transparent 5px 10px
+  );
+}
+
 /* Chat dock collapse — grid-rows animation shrinks the message stack +
    composer to zero while the header strip remains as a status bar. The list
    stays mounted throughout: history, the streaming reader, and TTS playback
@@ -336,11 +411,11 @@ body::before {
 
 /* ---- Typography scale (Phase 5) — one source of truth; do not pick
    arbitrary sizes per panel. Colors stay semantic (t0/t1/t2/mute/cyan/…).
-   t-app      application wordmark     17px display bold, gradient halo
+   t-app      application wordmark     20px display bold, gradient halo
    t-panel    panel title             use .panel-title (display, phosphor)
    t-stat-lg  primary telemetry value 26px mono semibold, tabular + glow
    t-stat     telemetry value         20px mono semibold, tabular
-   t-label    field / status label    12px UI medium, uppercase tracked
+   t-label    field / status label    11px UI medium, uppercase tracked
    t-body     descriptive text        13px UI
    t-msg      chat message body       13px mono
    t-meta     metadata / timestamps   11px mono, tabular
@@ -348,7 +423,8 @@ body::before {
    t-bar      bottom-bar value        14px mono semibold, tabular          */
 .t-app {
   font-family: var(--font-display);
-  font-size: 17px;
+  /* Stage C §3: wordmark scale 20px at the 1080p baseline. */
+  font-size: 20px;
   font-weight: 700;
   /* NN-15: Orbitron is already a wide face — 0.22em (mono-era tracking)
      overshot; 0.12em keeps the etched-plate look without blowing width. */
@@ -386,7 +462,8 @@ body::before {
 }
 .t-label {
   font-family: var(--font-ui);
-  font-size: 12px;
+  /* Stage C §3: instrument labels 11px / 0.12em, short labels only. */
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;

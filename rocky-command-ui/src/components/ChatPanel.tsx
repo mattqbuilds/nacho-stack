@@ -156,7 +156,10 @@ export function ChatPanel({
   }
 
   return (
-    <section className={`hud-panel flex min-h-0 flex-col gap-2 p-3 ${className}`}>
+    <section className={`hud-panel hud-panel--comms flex min-h-0 flex-col gap-2 p-3 ${className}`}>
+      {/* Stage C §5: the comms dock carries the voice-role magenta edge light
+          (hud-panel--comms) — the only panel with a hue accent on its top
+          seam. Voice is magenta, never cyan. */}
       <header className="flex items-center justify-between gap-2">
         <h2 className="panel-title truncate">Chat · Local Link</h2>
         <div className="flex items-center gap-2">

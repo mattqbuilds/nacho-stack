@@ -297,9 +297,9 @@ export default function App() {
             during the slide. */}
         <aside
           inert={!leftOpen}
-          className={`shrink-0 overflow-hidden transition-[width] duration-300 ease-out portrait:hidden ${leftOpen ? "w-[360px]" : "w-0"}`}
+          className={`shrink-0 overflow-hidden transition-[width] duration-300 ease-out portrait:hidden ${leftOpen ? "w-[300px]" : "w-0"}`}
         >
-          <div className="flex h-full w-[360px] flex-col gap-3 overflow-y-auto border-r border-line p-3">
+          <div className="flex h-full w-[300px] flex-col gap-3 overflow-y-auto border-r border-line p-3">
             <MissionPanel />
             <ApprovalsPanel />
             <ActivityStream />
@@ -349,9 +349,9 @@ export default function App() {
         {/* Right rail — same edge-collapse behavior as the left. */}
         <aside
           inert={!rightOpen}
-          className={`shrink-0 overflow-hidden transition-[width] duration-300 ease-out portrait:hidden ${rightOpen ? "w-[380px]" : "w-0"}`}
+          className={`shrink-0 overflow-hidden transition-[width] duration-300 ease-out portrait:hidden ${rightOpen ? "w-[320px]" : "w-0"}`}
         >
-          <div className="flex h-full w-[380px] flex-col gap-3 overflow-y-auto border-l border-line p-3">
+          <div className="flex h-full w-[320px] flex-col gap-3 overflow-y-auto border-l border-line p-3">
             <LLMPanel />
             <HardwarePanel />
             <VoicePanel />
@@ -368,7 +368,7 @@ export default function App() {
           aria-label={leftOpen ? "Collapse left rail to screen edge" : "Expand left rail"}
           title={leftOpen ? "Collapse left rail" : "Expand left rail"}
           className="rail-tab absolute top-1/2 z-20 -translate-y-1/2 rounded-r-md transition-[left] duration-300 ease-out portrait:hidden"
-          style={{ left: leftOpen ? 360 : 0 }}
+          style={{ left: leftOpen ? 300 : 0 }}
         >
           {leftOpen ? "◂" : "▸"}
         </button>
@@ -379,7 +379,7 @@ export default function App() {
           aria-label={rightOpen ? "Collapse right rail to screen edge" : "Expand right rail"}
           title={rightOpen ? "Collapse right rail" : "Expand right rail"}
           className="rail-tab absolute top-1/2 z-20 -translate-y-1/2 rounded-l-md transition-[right] duration-300 ease-out portrait:hidden"
-          style={{ right: rightOpen ? 380 : 0 }}
+          style={{ right: rightOpen ? 320 : 0 }}
         >
           {rightOpen ? "▸" : "◂"}
         </button>
