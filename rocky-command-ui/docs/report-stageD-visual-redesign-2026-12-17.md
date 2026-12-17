@@ -53,7 +53,11 @@
 | Chat minimize/restore (Stage E) | PASS 23/23 — streaming under strip, VOICE LIVE latch, reload persistence, portrait clean |
 | Busy-input lock | PASS 4/4 |
 | Phase-D kanban (live backend) | PASS 11/11 — LIVE badge, 77=77 rollup, honest STALE degrade/recover, MOCK badging |
+| E2E interaction (e2e-interaction.mjs) | PASS — all 5 states cycled (idle/listening/thinking/tool/speaking), peakMorph 1.0, ampMax 0.783 across 9 distinct levels, ttsHttp [200], 0 errors. The previously recorded Phase-B failure signature does NOT reproduce with XTTS :59720 warm. |
 | Perf baseline — idle (preview :4173) | 60 fps avg, p95 59.5, worst 18.1ms, 0 long tasks, CINEMATIC stable, GPU0 util avg 33.4% |
+| Perf baseline — speaking | 60 fps avg, p95 16.8ms, worst 16.9ms, 0 long tasks |
+| Perf baseline — hidden | 59.6 fps avg, p95 16.8ms, worst 100ms (one-time visibility-restore spike, known class), 0 long tasks |
+| Visual confirmation | PASS — portrait 1228x2048: face focal point, 5-zone stack, chamfered chassis, no clipping. Landscape 1920x1080: face dominant, 3 rails aligned, magenta comms edge, no overlaps (vision-verified via downscaled JPEGs). |
 | After-shots | 5/5 resolutions captured, overflow=no at all (artifacts/stageD-*.png) |
 
 Backends brought up for gates: rocky-ops :8420, XTTS :59720 (Strata :8080
