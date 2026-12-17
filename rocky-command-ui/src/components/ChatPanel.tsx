@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store";
+import { clickSend, clickTick } from "../sfx";
 
 export interface ChatMsg {
   role: "user" | "assistant";
@@ -16,6 +17,23 @@ function fmtClock(ts: number): string {
   const d = new Date(ts);
   const p = (n: number) => String(n).padStart(2, "0");
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/** Deterministic pseudo-waveform: same reply always draws the same segmented
+ *  bar pattern (FNV-1a seed → LCG). Hard bars, never a smooth curve (AC spec). */
+function waveBars(seed: string, n = 14): number[] {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const bars: number[] = [];
+  let x = h >>> 0;
+  for (let i = 0; i < n; i++) {
+    x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+    bars.push(0.25 + (((x >>> 16) % 1000) / 1000) * 0.75);
+  }
+  return bars;
 }
 
 /** Consume an SSE chat-completion stream, reporting each content snapshot via
@@ -95,6 +113,8 @@ export function ChatPanel({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [autoVoice, setAutoVoice] = useState(true);
+  const [sentFlash, setSentFlash] = useState(false); // transmit glow flash (AC tactility)
+  const [replayIdx, setReplayIdx] = useState<number | null>(null); // message being voiced
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -112,6 +132,10 @@ export function ChatPanel({
   async function send() {
     const text = input.trim();
     if (!text || busy) return;
+    // AC tactility: mechanical key-switch click + bright-edge flash on transmit.
+    clickSend();
+    setSentFlash(true);
+    window.setTimeout(() => setSentFlash(false), 140);
     setErr(null);
     setInput("");
     const history: ChatMsg[] = [...msgs, { role: "user", content: text, ts: Date.now() }];
@@ -239,7 +263,7 @@ export function ChatPanel({
               aria-expanded={!minimized}
               aria-controls="chat-collapse-body"
               data-testid="chat-min-toggle"
-              className="t-status rounded border border-line px-2 py-0.5 text-t2 transition-colors hover:border-emerald/50 hover:text-emerald"
+              className="t-status border border-line px-2 py-0.5 text-t2 transition-colors hover:border-emerald/50 hover:text-emerald"
             >
               {minimized ? "▴ RESTORE" : "▾ MIN"}
             </button>
@@ -248,7 +272,7 @@ export function ChatPanel({
             onClick={() => setAutoVoice((v) => !v)}
             title="Auto-speak every reply through Rocky XTTS"
             aria-pressed={autoVoice}
-            className="t-status rounded border px-2 py-0.5 transition-colors"
+            className="t-status border px-2 py-0.5 transition-colors"
             style={{
               color: autoVoice ? "var(--color-cyan)" : "var(--color-t2)",
               borderColor: autoVoice ? "rgba(0,229,255,0.5)" : "var(--color-line)",
@@ -263,7 +287,7 @@ export function ChatPanel({
               title={expanded ? "Collapse to compact dock" : "Expand to full chat"}
               aria-pressed={expanded}
               data-testid="chat-expand-toggle"
-              className="t-status rounded border border-line px-2 py-0.5 text-t2 transition-colors hover:border-emerald/50 hover:text-emerald"
+              className="t-status border border-line px-2 py-0.5 text-t2 transition-colors hover:border-emerald/50 hover:text-emerald"
             >
               {expanded ? "⤡ COMPACT" : "⤢ FULL CHAT"}
             </button>
@@ -300,7 +324,7 @@ export function ChatPanel({
           return (
           <div
             key={i}
-            className={`rounded-r-sm border-l-2 py-1 pl-2.5 ${
+            className={`ac-msg border-l-2 py-1 pl-2.5 ${
               isUser
                 ? "border-cyan/70 bg-cyan/[0.045]"
                 : "border-magenta/70 bg-magenta/[0.045]"
@@ -319,12 +343,32 @@ export function ChatPanel({
               </span>
               <span className="t-meta">{fmtClock(m.ts)}</span>
               {!isUser && m.content.trim() && (
+                /* AC spec: voice replay docked to the message it belongs to —
+                   angular bracket tab with hard segmented bars, never a circle
+                   or a smooth curve. Bars animate while this message is voiced. */
                 <button
-                  onClick={() => onSpeak(m.content).catch(() => setErr("TTS link down — start the Rocky voice server"))}
-                  className="t-status text-t2 transition-colors hover:text-magenta"
-                  title="Speak this reply"
+                  onClick={() => {
+                    clickTick();
+                    setReplayIdx(i);
+                    onSpeak(m.content)
+                      .catch(() => setErr("TTS link down — start the Rocky voice server"))
+                      .finally(() => setReplayIdx(null));
+                  }}
+                  className="ac-replay"
+                  title="Replay this reply through Rocky"
+                  aria-label={`Replay voice for message ${fmtClock(m.ts)}`}
+                  data-testid="chat-replay"
                 >
-                  ♪ SPEAK
+                  <span className="ac-wave" aria-hidden="true">
+                    {waveBars(m.content).map((h, bi) => (
+                      <span
+                        key={bi}
+                        className={`ac-wave-bar${replayIdx === i ? " ac-wave-bar--on" : ""}`}
+                        style={{ height: `${Math.round(h * 100)}%`, animationDelay: `${bi * 45}ms` }}
+                      />
+                    ))}
+                  </span>
+                  REPLAY
                 </button>
               )}
             </div>
@@ -340,7 +384,7 @@ export function ChatPanel({
       </div>
 
       {err && (
-        <div className="t-status rounded border border-crit/50 bg-crit/10 px-2 py-1 text-crit">
+        <div className="t-status border border-crit/50 bg-crit/10 px-2 py-1 text-crit">
           ⚠ {err}
         </div>
       )}
@@ -350,8 +394,14 @@ export function ChatPanel({
           e.preventDefault();
           void send();
         }}
-        className="flex items-center gap-2 rounded border border-line bg-bg2 px-2 py-1 focus-within:border-cyan/60"
+        className={`ac-composer flex items-center gap-2 border border-line bg-bg2 px-2 py-1 focus-within:border-cyan/60${
+          sentFlash ? " ac-composer--fire" : ""
+        }`}
       >
+        {/* AC spec: corner brackets frame the active element instead of a full
+            rounded box; asymmetric chevron readout on the left edge. */}
+        <span className="ac-bracket ac-bracket--tl" aria-hidden="true" />
+        <span className="ac-bracket ac-bracket--br" aria-hidden="true" />
         <span className="num text-[14px] font-bold text-cyan">▮</span>
         <input
           ref={inputRef}
@@ -364,7 +414,8 @@ export function ChatPanel({
         <button
           type="submit"
           disabled={busy || !input.trim()}
-          className="t-status rounded border border-cyan/50 bg-cyan/10 px-3 py-1 text-cyan shadow-[0_0_10px_rgba(0,229,255,0.25)] transition-opacity disabled:opacity-40"
+          data-testid="chat-send"
+          className={`ac-send t-status${sentFlash ? " ac-send--fire" : ""}`}
         >
           {busy ? "···" : "SEND"}
         </button>
