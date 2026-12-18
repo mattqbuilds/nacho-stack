@@ -51,3 +51,9 @@ logs/daily/*
 *.state.json
 health_watch_state.json
 bug_scan_state.json
+
+# TS build artifacts & throwaway debug probes
+*.tsbuildinfo
+_scratch*
+probe-*.mjs
+*_probe.mjs
