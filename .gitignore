@@ -56,4 +56,4 @@ bug_scan_state.json
 *.tsbuildinfo
 _scratch*
 probe-*.mjs
-*_probe.mjs
+*_probe.mjs*-probe.mjs
