@@ -19,6 +19,13 @@ from fastapi import FastAPI
 
 from rocky_ops.adapters.base import Adapter
 from rocky_ops.adapters.kanban import KanbanAdapter
+from rocky_ops.adapters.nvidia_smi import NvidiaSmiAdapter
+from rocky_ops.adapters.strata_metrics import StrataMetricsAdapter
+from rocky_ops.adapters.spotify import SpotifyAdapter
+from rocky_ops.adapters.home_assistant import HomeAssistantAdapter
+from rocky_ops.adapters.messaging_gateway import MessagingGatewayAdapter
+from rocky_ops.adapters.dev_tools_acp import DevToolsACPAdapter
+from rocky_ops.adapters.voice_gateway import VoiceGatewayAdapter
 from rocky_ops.db import init_db
 
 APP_VERSION = "0.2.0-phase1"
@@ -30,7 +37,7 @@ PID_FILE = DATA_DIR / "rocky_ops.pid"
 
 #: Active adapters, in poll order. Phase 1 = kanban only; LLM/GPU/voice
 #: adapters land in Phase 2+ (doc 07).
-ADAPTERS: list[Adapter] = [KanbanAdapter()]
+ADAPTERS: list[Adapter] = [KanbanAdapter(), NvidiaSmiAdapter(), StrataMetricsAdapter(), SpotifyAdapter(), HomeAssistantAdapter(), MessagingGatewayAdapter(), DevToolsACPAdapter(), VoiceGatewayAdapter()]
 
 
 @asynccontextmanager

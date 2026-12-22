@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rocky Command Center | Prototype</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --accent: #3b82f6;
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+        }
+        body { background-color: var(--bg); color: white; font-family: 'Inter', sans-serif; }
+        .card { background-color: var(--card-bg); border: 1px solid #334155; border-radius: 0.75rem; padding: 1.5rem; transition: transform 0.2s; }
+        .card:hover { transform: translateY(-2px); border-color: var(--accent); }
+        .status-pill { padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: bold; }
+        .status-ok { background: #10b981; color: white; }
+        .status-mock { background: #f59e0b; color: white; }
+    </style>
+</head>
+<body class="p-8">
+    <header class="mb-10 border-b border-slate-800 pb-6">
+        <h1 class="text-3xl font-bold">Rocky <span class="text-blue-500">Command Center</span></h1>
+        <p class="text-slate-400">Platform Integration Dashboard (Mock Prototype)</p>
+    </header>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <!-- 1. Messaging Gateway -->
+        <div class="card">
+            <div class="flex justify-between mb-4">
+                <h3 class="font-bold"><i class="fas fa-comment-dots mr-2"></i>Messaging Gateway</h3>
+                <span class="status-pill status-ok">ACTIVE</span>
+            </div>
+            <p class="text-sm text-slate-300 mb-2">Discord / Telegram</p>
+            <div class="text-xs font-mono bg-black p-2 rounded">
+                <p>Discord: 5 unread</p>
+                <p>Telegram: 1 message</p>
+            </div>
+        </div>
+
+        <!-- 2. Voice Gateway -->
+        <div class="card">
+            <div class="flex justify-between mb-4">
+                <h3 class="font-bold"><i class="fas fa-microphone mr-2"></i>Voice Gateway</h3>
+                <span class="status-pill status-ok">ACTIVE</span>
+            </div>
+            <p class="text-sm text-slate-300 mb-2">Google Meet Live Speech</p>
+            <div class="text-xs font-mono bg-black p-2 rounded">
+                <p>Active Speaker: User 1</p>
+                <p>Status: Transcribing...</p>
+            </div>
+        </div>
+
+        <!-- 3. Spotify -->
+        <div class="card">
+            <div class="flex justify-between mb-4">
+                <h3 class="font-bold"><i class="fas fa-music mr-2"></i>Spotify</h3>
+                <span class="status-pill status-mock">MOCK</span>
+            </div>
+            <p class="text-sm text-slate-300 mb-2">Media Streaming</p>
+            <div class="text-xs font-mono bg-black p-2 rounded">
+                <p>Track: Mock Track</p>
+                <p>Artist: Mock Artist</p>
+            </div>
+        </div>
+
+        <!-- 4. Home Assistant -->
+        <div class="card">
+            <div class="flex justify-between mb-4">
+                <h3 class="font-bold"><i class="fas fa-home mr-2"></i>Home Assistant</h3>
+                <span class="status-pill status-ok">ACTIVE</span>
+            </div>
+            <p class="text-sm text-slate-300 mb-2">Smart Home Control</p>
+            <div class="text-xs font-mono bg-black p-2 rounded">
+                <p>Light: ON</p>
+                <p>Coffee Maker: OFF</p>
+            </div>
+        </div>
+
+        <!-- 5. Dev Tools -->
+        <div class="card">
+            <div class="flex justify-between mb-4">
+                <h3 class="font-bold"><i class="fas fa-code mr-2"></i>Dev Tools</h3>
+                <span class="status-pill status-ok">ACTIVE</span>
+            </div>
+            <p class="text-sm text-slate-300 mb-2">ACP Protocol (VS Code/Zed)</p>
+            <div class="text-xs font-mono bg-black p-2 rounded">
+                <p>Agent: vscode-agent</p>
+                <p>Tasks: 42</p>
+            </div>
+        </div>
+
+        <!-- 6. NVIDIA SMI -->
+        <div class="card">
+            <div class="flex justify-between mb-4">
+                <h3 class="font-bold"><i class="fas fa-microchip mr-2"></i>NVIDIA SMI</h3>
+                <span class="status-pill status-ok">ACTIVE</span>
+            </div>
+            <p class="text-sm text-slate-300 mb-2">GPU Telemetry</p>
+            <div class="text-xs font-mono bg-black p-2 rounded">
+                <p>Util: 45%</p>
+                <p>Temp: 68°C</p>
+            </div>
+        </div>
+
+        <!-- 7. Strata Metrics -->
+        <div class="card">
+            <div class="flex justify-between mb-4">
+                <h3 class="font-bold"><i class="fas fa-brain mr-2"></i>Strata Metrics</h3>
+                <span class="status-pill status-ok">ACTIVE</span>
+            </div>
+            <p class="text-sm text-slate-300 mb-2">LLM Telemetry</p>
+            <div class="text-xs font-mono bg-black p-2 rounded">
+                <p>Throughput: 10.0 t/s</p>
+                <p>Latency: 200ms</p>
+            </div>
+        </div>
+
+        <!-- 8. Kanban -->
+        <div class="card">
+            <div class="flex justify-between mb-4">
+                <h3 class="font-bold"><i class="fas fa-list-check mr-2"></i>Kanban</h3>
+                <span class="status-pill status-ok">ACTIVE</span>
+            </div>
+            <p class="text-sm text-slate-300 mb-2">Workflows</p>
+            <div class="text-xs font-mono bg-black p-2 rounded">
+                <p>To Do: 5</p>
+                <p>In Progress: 2</p>
+            </div>
+        </div>
+    </div>
+
+    <footer class="mt-12 text-center text-slate-500 text-sm">
+        <p>Rocky Command Center v0.2.0-phase1 | Local Deployment</p>
+    </footer>
+</body>
+</html>
