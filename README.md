@@ -9,34 +9,44 @@ Private monorepo for the Nacho local-AI workstation: reference/architecture docs
 | Component | Spec |
 |---|---|
 | CPU | AMD Ryzen 5 5600X |
-| GPU 0 | NVIDIA RTX 3060 12GB |
-| GPU 1 | NVIDIA RTX 3060 Ti 8GB |
+| GPU 0 | NVIDIA RTX 3060 Ti 8GB — desktop/compositor and voice target |
+| GPU 1 | NVIDIA RTX 3060 12GB — primary LLM inference (Strata) |
 | RAM | 64GB DDR4 |
-| OS | Windows 11 64-bit |
+| OS | Bazzite (Fedora Atomic) |
 
-Separate box: Ubuntu PC running Frigate (independent of this stack).
+The two GPUs are **not** a unified VRAM pool. Strata's `--gpu 1` selects the 12GB RTX 3060; the 3060 Ti is not allocated to primary inference. Separate voice work, when it runs, uses the Ti.
 
-## Current software baseline
+## Current JARVIS stack (verified 2026-12-22)
 
-- **Inference:** Strata serving `qwen4-35b-a3b-ud-iq4_xs` (MoE, ~3B active) at `http://127.0.0.1:8080/v1`, ~80 tok/s decode, MTP speculative decoding (~85% draft acceptance)
-- **Secondary model:** Qwen3.5-9B at `http://127.0.0.1:18436`
-- **TTS:** Rocky TTS pipeline (XTTS v2 + RVC) — servers on ports 59720/59721; TTS endpoint `http://127.0.0.1:18434/v1`
-- **Agent:** Hermes Agent, config at `%LOCALAPPDATA%\hermes\config.yaml`
-- **STT:** local (faster-whisper); live mic transcription unverified
+- **Primary inference:** Strata 0.2.37 serving `qwen4-35b-a3b-compact` at `http://127.0.0.1:8080/v1`. 65,536-token context, INT8 KV cache, MTP enabled, vision enabled, PLE Q4 lookup table. Managed profile: `launch-jarvis-primary`.
+- **Agent orchestration:** Hermes Agent 1.0.8, config at `~/.hermes/config.yaml`. Strata is primary; Gemma 4 12B is the only fallback.
+- **Fallback:** Gemma 4 12B QAT through llama.cpp on the same local endpoint. It is activated only when the primary is stopped or failing; the failover procedure stops the primary before starting it so the two models never share VRAM. Gemma is served at 64K context so Hermes' 64K compression minimum is met.
+- **Voice:** Piper 1.2.0 with `en_US-lessac-medium` for text-to-speech. Speech-to-text is not operational (the faster-whisper base cache is incomplete) and no VAD service is installed; this is a pre-existing gap, not a regression.
+- **Context compression:** Hermes automatic compression is enabled. Its effective trigger is 55,705 tokens (85% of 64K). Automated commits in CLI-resumed sessions are not yet verified — see `docs/jarvis/KNOWN_LIMITATIONS.md`.
 
 ## Repository layout
 
 ```text
 nacho-stack/
-├── README.md              # this file — overview + baseline
-├── .gitignore             # blocks models, audio, venvs, secrets, runtime state
+├── README.md                   # this file — overview + current baseline
+├── .gitignore                  # blocks models, audio, venvs, secrets, runtime state
 ├── docs/
-│   ├── architecture.md    # GPU split, ports, services, network rules
-│   └── runbooks/          # startup, rollback, recovery procedures
-├── scripts/               # working launchers, watchers, benchmarks
-├── configs/               # non-secret config snippets (SOUL template, profiles)
+│   ├── architecture.md         # current Linux/JARVIS architecture and ports
+│   ├── jarvis/
+│   │   ├── AGENTS.md           # working rules for agents on this project
+│   │   ├── PROJECT.md          # what the project is and how it fits together
+│   │   ├── DECISIONS.md        # key choices and rejected alternatives
+│   │   ├── TASK_STATE.md       # current state: verified vs unverified
+│   │   ├── TODO.md             # remaining work and next actions
+│   │   ├── CHANGELOG.md        # deployment and change history
+│   │   ├── VERIFICATION.md     # acceptance tests with measured results
+│   │   ├── FAILOVER.md         # controlled fallback and restore procedures
+│   │   └── KNOWN_LIMITATIONS.md # what is not verified, and why
+│   └── runbooks/               # startup, rollback, recovery procedures
+├── scripts/                    # working launchers, watchers, benchmarks
+├── configs/                    # non-secret config snippets (SOUL template, profiles)
 └── logs/
-    └── daily/             # YYYY-MM-DD.md session logs (TEMPLATE.md inside)
+    └── daily/                  # YYYY-MM-DD.md session logs (TEMPLATE.md inside)
 ```
 
 ## Privacy & security principles
@@ -45,7 +55,7 @@ nacho-stack/
 - Private LAN only — no port forwarding, no inbound exposure.
 - No secrets in this repo, ever (`.gitignore` blocks `.env`, keys, tokens).
 - Explicit confirmation required for physical-security or sensitive actions.
-- Windows Defender and OS protections preserved.
+- OS/driver protections preserved; no kernel or boot changes without necessity.
 
 ## Development rhythm
 
@@ -53,8 +63,8 @@ nacho-stack/
 - Small, atomic commits: one script edit / doc update / benchmark note / daily log per commit.
 - Minimum viable commit on slow days: a `logs/daily/YYYY-MM-DD.md` entry (2 minutes with the template).
 - Each daily log captures: what changed, what broke, next verification step.
-- Verified measurements are kept separate from unverified hypotheses.
+- Verified measurements are kept separate from unverified claims.
 
 ## Status
 
-Repo scaffolded 2026-12-11. Scripts copied from `%LOCALAPPDATA%\hermes\scripts` and `~/rocky-tts`; secret-scanned before commit. See `logs/daily/` for the running session history.
+JARVIS deployment completed 2026-12-22: Strata primary serving Qwen4-35B-A3B Compact on the RTX 3060, Hermes pointed at it with Gemma as sole fallback, and controlled failover/restore tested. See `docs/jarvis/VERIFICATION.md` for the acceptance table and `docs/jarvis/KNOWN_LIMITATIONS.md` for what is not verified. Repo scaffolded 2026-12-11; earlier Windows-era baseline is historical.

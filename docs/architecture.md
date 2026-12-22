@@ -1,58 +1,75 @@
 # Architecture
 
-Last verified: 2026-12-11 (live checks: `nvidia-smi`, Strata config, Hermes config).
+Last verified: 2026-12-22 (live checks: `nvidia-smi`, Strata `/v1/models`, Hermes logs, Piper CLI).
+
+The previous Windows-era layout (Rocky XTTS/RVC, Qwen3.5-9B on 18436, `%LOCALAPPDATA%` paths) is historical and no longer describes this machine.
 
 ## GPU split (main workstation)
 
 | GPU | VRAM | Role |
 |---|---|---|
-| RTX 3060 | 12GB | Primary inference card — Strata serves Qwen4-35B-A3B here |
-| RTX 3060 Ti | 8GB | Secondary — Strata GPU offload uses both cards; Rocky TTS RVC server runs on GPU1 |
+| RTX 3060 Ti (Strata GPU 0) | 8GB | Desktop/compositor; voice target when voice work runs |
+| RTX 3060 (Strata GPU 1) | 12GB | Primary LLM inference — Strata `--gpu 1` |
 
-Total pool: 20GB VRAM. Strata config: `expert offload enabled (both GPUs)`, MTP on (6 drafts, ~85% acceptance), vision enabled (mmproj loaded).
+The GPUs are not unified. Strata keeps the primary on the 3060 only; the Ti carries desktop overhead (~3GB observed) and is not part of primary inference.
 
-## Ports & services (all localhost / private LAN)
+## Primary: Strata + Qwen4-35B-A3B Compact
+
+- **Engine:** Strata 0.2.37 (build 0.1.89, Python 3.12.15), NVIDIA CUDA backend.
+- **Model:** `qwen4-35b-a3b-compact` (HF `strata-engine/Qwen4-35B-A3B-Strata`, `Qwen4-35B-A3B-Compact-v3.strata`, 15.26 GB) with the required PLE Q4 lookup table (11.52 GB), optional MTP sidecar (375 MB), and vision projector (893 MB).
+- **Profile:** `launch-jarvis-primary` — `--context 65536 --kv int8 --gpu 1 --backend nvidia --access local --port 8080 --vision on --tune skip --save-preset jarvis-primary`.
+- **Endpoint:** `http://127.0.0.1:8080/v1` (OpenAI-compatible), `/health` returns `{"status":"ok"}`.
+- **Runtime:** managed by Strata (`strata runtime start|stop --profile launch-jarvis-primary`). The engine holds ~11.2 GB on the 3060 when loaded.
+- **Control plane:** `/var/home/nacho/.local/share/strata/Strata-data/`; model data under `models/qwen4-35b-a3b/`.
+
+## Fallback: Gemma 4 12B via llama.cpp
+
+- **Model:** `google/gemma-4-12B-it-qat-q4_0-gguf:Q4_0` (existing local files, unchanged).
+- **Service:** user systemd unit `llama-gemma.service`, llama server on `127.0.0.1:8080`, `--split-mode layer` across both GPUs, q8_0 KV cache, flash attention.
+- **Context:** changed from 32,768 to 65,536 so the 12B model meets Hermes' 64K compression minimum. The model's trained window is 262,144; this is a serving setting, not a model replacement.
+- **Use:** only when the primary is stopped or failing. The failover procedure stops Strata first, then starts Gemma, so the two models never run simultaneously.
+
+## Agent: Hermes Agent 1.0.8
+
+- **Config:** `~/.hermes/config.yaml` (HERMES_HOME `~/.hermes`).
+- **Primary:** `model.default = qwen4-35b-a3b-compact`, provider `custom`, base URL `http://127.0.0.1:8080/v1`, context 65,536.
+- **Fallback:** one entry in `fallback_providers` — Gemma 4 12B, same local endpoint. It is the only fallback configured.
+- **Compression:** enabled; threshold 0.5, target ratio 0.2, protect last 20 / first 3 messages. Effective trigger 55,705 tokens (85% of 64K).
+- **Checkpoints:** Hermes creates filesystem checkpoints before writes/edits/terminal actions. `compression.checkpoint_required` is intentionally false because it requires an external checkpoint-capable memory provider.
+- **Reasoning:** default effort medium; the endpoint accepts `reasoning_effort` low/high for task-appropriate routing.
+
+## Ports & services (localhost only)
 
 | Port | Service | Notes |
 |---|---|---|
-| 8080 | Strata — qwen4-35b-a3b-ud-iq4_xs | Main LLM endpoint `http://127.0.0.1:8080/v1` |
-| 18436 | Qwen3.5-9B | Secondary LLM |
-| 18434 | TTS endpoint (Rocky/XTTS pipeline) | `http://127.0.0.1:18434/v1` |
-| 59720 | Rocky XTTS server | Started via `rocky_say.py --server start` |
-| 59721 | Rocky RVC server | Voice conversion, GPU1; ~1.4s warm / 6.5s cold |
+| 8080 | Strata (primary) or Gemma (fallback) | Exclusive backend; failover swaps them |
+| — | Piper TTS | CLI/one-shot; `pw-play` for output |
 
-## Model files (Strata, local disk — NOT in git)
+No services listen on 59720/59721/18434/18436 on this machine.
 
-`%LOCALAPPDATA%\Strata\Strata-data\models\qwen4-35b-a3b\`:
-- `trunk40-UD-IQ4_XS.gguf` (~19.9GB) — trunk quant
-- PLE shard `Qwen4-35B-A3B-UD-Q4_K_XL` (~11.5GB)
-- `mmproj-BF16.gguf` (~902MB) — vision projector
-- `expert-profile-40x256.bin`, `mtp-rt`
+## Voice
 
-Launch config: `%LOCALAPPDATA%\Strata\launch\ud-iq4_xs-128k.json` — key flags: `--prefill 4096`, `--vram-reserve-mib 1984`, `--kv int8`, `--spec 2`, `--max-context 131072`, `--kv-resident 8192`.
+- Piper 1.2.0, `en_US-lessac-medium` (~63 MB), espeak-ng data, onnxruntime.
+- TTS verified end-to-end: 2.43 s audio, RTF 0.042, `pw-play` exit 0.
+- STT is **not** operational: the `faster-whisper-base` cache contains only ~2.7 MB (no model weights). No VAD service is installed. This was pre-existing.
 
-## TTS stack (Rocky)
+## Failover & recovery
 
-- venv: `C:\Users\sidur\rocky-tts\venv` (Python 3.10, torch 2.0.1+cu118, **numpy pinned 1.26.4** — numpy 2.x breaks torch/soundfile)
-- `rocky_say.py --server|--rvc-server start|stop|status` manages both servers
-- `rocky_cli.py` is server-first CLI; personality = MK-3 in `rocky_transform`
-- Models: `hubert_base.pt` + `rmvpe.pt` in `assets/` (not in git)
-- Separate from XTTS preset "Merida" (general TTS, Python 3.11 venv `tts-env-311`)
+1. Stop Strata: `strata runtime stop --profile launch-jarvis-primary --if-owner-id <owner> --if-instance-id <instance> --wait 60`.
+2. Start Gemma: `systemctl --user start llama-gemma.service`; wait for `127.0.0.1:8080`.
+3. Hermes falls back automatically to the Gemma entry.
+4. Restore: stop Gemma, start Strata, confirm `/v1/models` shows `qwen4-35b-a3b-compact` at 65,536 and Hermes logs the primary model.
 
-## Agent layer
-
-- Hermes config: `%LOCALAPPDATA%\hermes\config.yaml` (HERMES_HOME — `~/.hermes` is stale)
-- Context: 131072 tokens; compression threshold 80000 tokens, target_ratio 0.30, protect_last_n 8
-- Cron jobs: `strata-health-watch` (hourly), `bug-scan-dispatch`/`bug-scan-report` (every 2h)
-- SOUL.md (`~/.hermes/SOUL.md`): spoken-style TTS delivery instructions — template copy in `configs/SOUL-template.md`
+See `docs/jarvis/FAILOVER.md` for the full procedure and measured VRAM.
 
 ## Network rules
 
 - Private LAN only. No port forwarding, no inbound from internet.
-- Frigate runs on a separate Ubuntu PC, independent of this stack.
-- All inference endpoints bind localhost or LAN-internal.
+- All inference endpoints bind localhost.
+- No cloud LLM APIs.
 
 ## Unverified / open
 
-- Live microphone transcription end-to-end (STT configured, not verified live)
-- Frigate integration audit (planned, not started)
+- Hermes automatic compression commits in CLI-resumed sessions (usage not anchored; see `KNOWN_LIMITATIONS.md`).
+- STT/VAD (pre-existing gap).
+- Boot persistence for the Strata runtime (start manually or add a user unit).
