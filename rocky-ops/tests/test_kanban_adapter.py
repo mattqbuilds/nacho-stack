@@ -112,10 +112,10 @@ def test_snapshot_endpoint_unavailable_with_reason(monkeypatch, tmp_path):
         assert src["envelopes"] == []
 
 
-def test_health_reports_kanban_phase(monkeypatch, tmp_path):
+def test_health_reports_phase3(monkeypatch, tmp_path):
     m = _reload_main(monkeypatch, tmp_path)
     from fastapi.testclient import TestClient
     with TestClient(m.app) as client:
         body = client.get("/api/health").json()
-        assert body["phase"] == "1-kanban"
-        assert "UNAVAILABLE" in body["note"]
+    assert body["phase"] == "3-agent-lifecycle"
+    assert "no mock telemetry" in body["note"]

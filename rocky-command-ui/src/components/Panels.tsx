@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { useStore } from "../store";
-import type { Freshness, KanbanTask } from "../types";
+import type { AgentTool, Freshness, KanbanTask } from "../types";
 
 /* ---------- shared bits ---------- */
 
@@ -14,8 +14,14 @@ const FRESH_COLOR: Record<Freshness, string> = {
   HISTORICAL: "#8a7fa8",
   STALE: "#ffb300",
   UNAVAILABLE: "#ff2957",
+  PARTIAL: "#ffb300",
   MOCK: "#b44dff",
 };
+
+function reasonText(reason: string | null, max = 260): string {
+  if (!reason) return "";
+  return reason.length > max ? `${reason.slice(0, max)}…` : reason;
+}
 
 export function FreshTag({ f, ts }: { f: Freshness; ts?: number }) {
   const age = ts ? Math.round((Date.now() - ts) / 1000) : null;
@@ -178,31 +184,57 @@ function MiniChart({ data, color, height = 30 }: { data: number[]; color: string
 
 export function LLMPanel() {
   const llm = useStore((s) => s.llm);
+  const telemetry = useStore((s) => s.telemetry);
+  const src = telemetry.sources["strata_metrics"];
+  const live = src?.status === "ok";
+  const stale = telemetry.pollFailed && src?.status === "ok";
+  const fresh = live ? "LIVE" : stale ? "STALE" : "UNAVAILABLE";
   const pct = ((llm.contextUsed / llm.contextMax) * 100).toFixed(1);
   return (
-    <Panel title="LLM Telemetry" fresh="MOCK" ts={llm.ts} className="hud-panel--violet">
-      <div className="grid grid-cols-3 gap-x-2 gap-y-0.5">
-        <Stat label="Gen" value={llm ? llm.genTokS.toFixed(1) : "—"} unit="tok/s" />
-        <Stat label="Prefill" value={llm.prefillTokS.toFixed(0)} unit="tok/s" />
-        <Stat label="TTFT" value={llm.ttft ? llm.ttft.toFixed(2) : "—"} unit="s" />
-        <Stat label="Prompt" value={llm.promptTokens || "—"} unit="tok" />
-        <Stat label="Queue" value={llm.queue} warn={llm.queue > 0} />
-        <Stat label="Errors" value={llm.errors} warn={llm.errors > 0} />
-      </div>
-      {/* Stage C §4: context gauge sits in a recessed instrumentation well. */}
-      <div className="well rounded-sm px-2 py-1">
-        <div className="mb-0.5 flex justify-between text-[14px] text-t2">
-          <span>Context {llm.contextUsed.toLocaleString()} / {llm.contextMax.toLocaleString()} ({pct}%)</span>
-          <span>KV {llm.kvUsedPct.toFixed(0)}%</span>
+    <Panel title="LLM Telemetry" fresh={fresh} ts={llm.ts} className="hud-panel--violet">
+      {src && (
+        <div
+          className={`mb-1 rounded px-1.5 py-1 text-[12px] ${live ? "bg-ok/10 text-ok" : "hatch text-crit"}`}
+          title={live ? undefined : src.reason ?? undefined}
+        >
+          {live && stale
+            ? "STALE — poll failed, last values kept"
+            : live
+              ? "live /metrics · latest completed request"
+              : "UNAVAILABLE — "}
+          {live ? "" : reasonText(src.reason)}
         </div>
-        <div className="h-1.5 overflow-hidden rounded bg-bg3">
-          <div className="bar-fill h-full bg-cyan text-cyan transition-all" style={{ width: `${pct}%` }} />
+      )}
+      {live ? (
+        <>
+          <div className="grid grid-cols-3 gap-x-2 gap-y-0.5">
+            <Stat label="Gen last" value={llm.genTokS.toFixed(1)} unit="tok/s" />
+            <Stat label="Prefill" value={llm.prefillTokS ? llm.prefillTokS.toFixed(0) : "—"} unit="tok/s" />
+            <Stat label="TTFT last" value={llm.ttft ? llm.ttft.toFixed(2) : "—"} unit="s" />
+            <Stat label="Prompt last" value={llm.promptTokens || "—"} unit="tok" />
+            <Stat label="Queue" value={llm.queue} warn={llm.queue > 0} />
+            <Stat label="Errors" value={llm.errors} warn={llm.errors > 0} />
+          </div>
+          {/* Stage C §4: context gauge sits in a recessed instrumentation well. */}
+          <div className="well rounded-sm px-2 py-1">
+            <div className="mb-0.5 flex justify-between text-[14px] text-t2">
+              <span>Context {llm.contextUsed.toLocaleString()} / {llm.contextMax.toLocaleString()} ({pct}%)</span>
+              <span>KV {llm.kvUsedPct ? llm.kvUsedPct.toFixed(0) + "%" : "—"}</span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded bg-bg3">
+              <div className="bar-fill h-full bg-cyan text-cyan transition-all" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+          <MiniChart data={llm.tokHist} color="#00e5ff" />
+          <div className="text-[14px] text-t2">
+            {llm.model} · {llm.runtime} · MTP accept {llm.mtpAcceptPct || "—"}%
+          </div>
+        </>
+      ) : (
+        <div className="hatch flex h-16 items-center justify-center rounded border border-dashed border-line bg-bg2 px-2 text-center text-[13px] text-t2">
+          No Strata telemetry — see source reason
         </div>
-      </div>
-      <MiniChart data={llm.tokHist} color="#00e5ff" />
-      <div className="text-[14px] text-t2">
-        {llm.model} · {llm.runtime} · MTP accept {llm.mtpAcceptPct || "—"}%
-      </div>
+      )}
     </Panel>
   );
 }
@@ -212,33 +244,117 @@ export function LLMPanel() {
 export function HardwarePanel() {
   const gpus = useStore((s) => s.gpus);
   const cpu = useStore((s) => s.cpu);
+  const telemetry = useStore((s) => s.telemetry);
+  const gpuSrc = telemetry.sources["nvidia-smi"];
+  const hostSrc = telemetry.sources["host"];
+  const gpuLive = gpuSrc?.status === "ok";
+  const hostLive = hostSrc?.status === "ok";
+  const stale = telemetry.pollFailed && gpuLive;
+  const fresh = gpuLive ? (stale ? "STALE" : "LIVE") : "UNAVAILABLE";
   return (
-    <Panel title="Hardware" fresh="MOCK" ts={gpus[0]?.ts}>
-      {gpus.map((g) => (
-        <div key={g.name} className={`rounded-md border p-1.5 ${
-          /* Stage C §4: per-GPU bays — emerald when healthy, crimson when hot
-             or throttled. Health color is semantic, never decorative. */
-          g.temp > 75 || g.throttle ? "border-crit/50 bg-crit/5" : "border-emerald/30 bg-bg2/60"
-        }`}>
-          <div className="mb-0.5 flex items-center justify-between gap-2">
-            <span className="text-[14px] font-semibold text-t1">{g.name}</span>
-            {g.throttle && <span className="text-[14px] text-crit">{g.throttle}</span>}
-          </div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
-            <Stat label="VRAM" value={`${g.vramUsedGb.toFixed(1)}/${g.vramTotalGb}`} unit="GB" />
-            <Stat label="Util" value={g.util.toFixed(0)} unit="%" />
-            <Stat label="Temp" value={g.temp} unit="°C" warn={g.temp > 75} />
-            <Stat label="Power" value={g.power} unit="W" />
-          </div>
-          <MiniChart data={g.utilHist} color="#00ff9f" height={16} />
+    <Panel title="Hardware" fresh={fresh} ts={gpus[0]?.ts}>
+      {!gpuLive && (
+        <div className="hatch mb-1 rounded border border-dashed border-line bg-bg2 px-2 py-1 text-[13px] text-crit">
+          GPU telemetry unavailable — {gpuSrc?.reason ?? gpuSrc?.status ?? "not configured"}
         </div>
-      ))}
+      )}
+      {gpuLive &&
+        gpus.map((g) => (
+          <div key={g.name} className={`rounded-md border p-1.5 ${
+            /* Stage C §4: per-GPU bays — emerald when healthy, crimson when hot
+               or throttled. Health color is semantic, never decorative. */
+            g.temp > 75 || g.throttle ? "border-crit/50 bg-crit/5" : "border-emerald/30 bg-bg2/60"
+          }`}>
+            <div className="mb-0.5 flex items-center justify-between gap-2">
+              <span className="text-[14px] font-semibold text-t1">{g.name}</span>
+              {g.throttle && <span className="text-[14px] text-crit">{g.throttle}</span>}
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+              <Stat label="VRAM" value={`${g.vramUsedGb.toFixed(1)}/${g.vramTotalGb}`} unit="GB" />
+              <Stat label="Util" value={g.util.toFixed(0)} unit="%" />
+              <Stat label="Temp" value={g.temp} unit="°C" warn={g.temp > 75} />
+              <Stat label="Power" value={g.power !== null ? g.power : "—"} unit={g.power !== null ? "W" : undefined} />
+            </div>
+            <MiniChart data={g.utilHist} color="#00ff9f" height={16} />
+          </div>
+        ))}
       <div className="grid grid-cols-3 gap-2 text-[14px] text-t1">
-        <span>CPU {cpu.pct}%</span>
-        <span>RAM {cpu.ramUsedGb.toFixed(1)}/{cpu.ramTotalGb} GB</span>
+        <span>CPU {hostLive ? `${cpu.pct}%` : "UNAVAILABLE"}</span>
+        <span>RAM {hostLive ? `${cpu.ramUsedGb.toFixed(1)}/${cpu.ramTotalGb.toFixed(1)} GB` : "UNAVAILABLE"}</span>
         {/* Stage C §4: unavailable telemetry is hatched, never fabricated. */}
         <span className="hatch rounded-sm px-1 text-crit">Per-proc VRAM: UNAVAILABLE</span>
       </div>
+      {!hostLive && (
+        <div className="mt-1 rounded border border-dashed border-line bg-bg2 px-2 py-1 text-[12px] text-crit">
+          Host telemetry unavailable — {hostSrc?.reason ?? hostSrc?.status ?? "not configured"}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+/* ---------- Telemetry source ledger ---------- */
+
+export function SourcesPanel() {
+  const telemetry = useStore((s) => s.telemetry);
+  const entries = Object.entries(telemetry.sources);
+  const ok = entries.filter(([, s]) => s.status === "ok").length;
+  const fresh: "LIVE" | "STALE" | "UNAVAILABLE" | "PARTIAL" =
+    entries.length === 0
+      ? "UNAVAILABLE"
+      : ok === entries.length
+        ? "LIVE"
+        : telemetry.pollFailed
+          ? "STALE"
+          : "PARTIAL";
+  const ageS =
+    telemetry.lastSuccessTs !== null
+      ? Math.max(0, Math.round((Date.now() - telemetry.lastSuccessTs) / 1000))
+      : null;
+  return (
+    <Panel
+      title="Telemetry Sources"
+      fresh={fresh}
+      ts={telemetry.lastSuccessTs ?? undefined}
+      className="hud-panel--cyan"
+    >
+      <div className="flex items-center justify-between text-[12px] text-t2">
+        <span>rocky-ops /api/snapshot</span>
+        <span>
+          {ageS === null
+            ? "no snapshot yet"
+            : `${ageS}s ago · ${ok}/${entries.length} ok`}
+        </span>
+      </div>
+      {entries.length === 0 && (
+        <div className="hatch rounded border border-dashed border-line bg-bg2 px-2 py-1 text-[13px] text-t2">
+          No snapshot yet — rocky-ops unreachable on 127.0.0.1:8420
+        </div>
+      )}
+      {entries.map(([name, st]) => (
+        <div key={name} className="rounded border border-line/70 bg-bg2/60 px-1.5 py-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-[14px] text-t1">{name}</span>
+            <span
+              className={`num shrink-0 text-[12px] font-semibold ${
+                st.status === "ok" ? "text-ok" : st.status === "partial" ? "text-warn" : "text-crit"
+              }`}
+            >
+              {st.status}
+            </span>
+          </div>
+          {st.reason && (
+            <div className="truncate text-[12px] text-t2" title={st.reason}>
+              {reasonText(st.reason)}
+            </div>
+          )}
+        </div>
+      ))}
+      {telemetry.lastError && (
+        <div className="truncate text-[12px] text-crit" title={telemetry.lastError}>
+          poll error: {telemetry.lastError}
+        </div>
+      )}
     </Panel>
   );
 }
@@ -405,20 +521,200 @@ export function MissionPanel() {
   );
 }
 
+/* ---------- Agent activity (Phase 3 real Hermes lifecycle) ---------- */
+
+function agentToolLabel(t: AgentTool | null): string {
+  if (!t) return "—";
+  return `${t.tool} · ${t.status === "UNSET" ? "running" : t.status} · ${
+    t.duration_ms !== null ? `${Math.round(t.duration_ms)}ms` : "—ms"
+  }`;
+}
+
+export function AgentPanel() {
+  const agent = useStore((s) => s.agent);
+  const telemetry = useStore((s) => s.telemetry);
+  const src = telemetry.sources["hermes.agent"];
+  const status = src?.status ?? "unavailable";
+  const fresh: Freshness =
+    status === "ok"
+      ? telemetry.pollFailed
+        ? "STALE"
+        : "LIVE"
+      : status === "partial"
+        ? "PARTIAL"
+        : "UNAVAILABLE";
+  const pending = agent?.approvals.pending ?? 0;
+  const lifecycle = agent?.lifecycle ?? "UNAVAILABLE";
+  const task = agent?.task;
+  const fmtDur = (ms: number | null) => (ms !== null ? `${Math.round(ms)}ms` : "—ms");
+  const rc = (t: { returncode: number | null } | null) =>
+    (t?.returncode === null || t?.returncode === undefined ? "—" : String(t.returncode));
+
+  let banner: string;
+  let bannerClass: string;
+  if (status === "unavailable") {
+    banner = `UNAVAILABLE — ${reasonText(src?.reason)}`;
+    bannerClass = "hatch text-crit";
+  } else if (!agent) {
+    banner = "NO PROJECTION — hermes.agent.state missing";
+    bannerClass = "hatch text-warn";
+  } else if (pending > 0) {
+    banner = `AWAITING APPROVAL — ${pending} pending · ${lifecycle}`;
+    bannerClass = "bg-warn/10 text-warn";
+  } else if (lifecycle === "FAILED") {
+    banner = `FAILED — ${agent.basis}`;
+    bannerClass = "bg-crit/10 text-crit";
+  } else if (lifecycle === "VERIFYING") {
+    banner = `VERIFYING — ${agent.basis}`;
+    bannerClass = "bg-warn/10 text-warn";
+  } else if (lifecycle === "EXECUTING") {
+    banner = `EXECUTING — ${agent.basis}`;
+    bannerClass = "bg-cyan/10 text-cyan";
+  } else if (lifecycle === "COMPLETED") {
+    banner = `COMPLETED — ${agent.basis}`;
+    bannerClass = "bg-ok/10 text-ok";
+  } else {
+    banner = `${lifecycle}${agent.state ? ` · ${agent.state}` : ""} — ${agent.basis}`;
+    bannerClass = "text-t2";
+  }
+  if (status === "partial") banner = `PARTIAL — ${banner}`;
+
+  return (
+    <div data-agent-state={agent?.state ?? "UNAVAILABLE"} data-agent-lifecycle={lifecycle} data-agent-pending={pending}>
+      <Panel
+        title="Agent Activity"
+        fresh={fresh}
+        ts={agent?.updated_at ? Date.parse(agent.updated_at) : undefined}
+        className="hud-panel--cyan"
+      >
+        <div className={`mb-1 rounded px-1.5 py-1 text-[12px] ${bannerClass}`}>
+          {banner}
+        </div>
+
+        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[14px]">
+          <span className="text-t2">Task</span>
+          <span className="truncate text-t1" title={task?.title ?? undefined}>
+            {task?.title ?? "— no active task"}
+          </span>
+          <span className="text-t2">Session</span>
+          <span className="truncate num text-t2" title={task?.session_id ?? undefined}>
+            {task?.session_id ?? "—"}
+          </span>
+          <span className="text-t2">Model</span>
+          <span className="truncate text-t2">{task?.model ?? "—"}</span>
+          <span className="text-t2">Turn</span>
+          <span className="num text-t2">{task?.turn ?? "—"}</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[14px]">
+          <span className="text-t2">Plan step</span>
+          <span
+            className="truncate text-t2"
+            title={agent?.plan_step.reason ?? undefined}
+          >
+            — (not exposed)
+          </span>
+          <span className="text-t2">Tool executing</span>
+          <span className="truncate text-t1">{agent ? agentToolLabel(agent.tool_executing) : "—"}</span>
+          <span className="text-t2">Last tool</span>
+          <span className="truncate text-t1">
+            {agent?.tool_result
+              ? `${agentToolLabel(agent.tool_result)} · rc ${rc(agent.tool_result)}`
+              : "—"}
+          </span>
+          <span className="text-t2">Verification</span>
+          <span className={agent?.verification.latest ? "text-ok" : "text-warn"}>
+            {agent?.verification.latest
+              ? `PASS · ${agentToolLabel(agent.verification.latest)}`
+              : "— not observed (tool result ≠ completion)"}
+          </span>
+        </div>
+
+        <div className="rounded border border-line/70 bg-bg2/50 p-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-t2">Approvals</span>
+            <span className={`num shrink-0 ${pending > 0 ? "text-warn" : "text-ok"}`}>
+              {pending} pending · {agent?.approvals.count ?? 0} decisions
+            </span>
+          </div>
+          <div
+            className="mt-0.5 truncate text-t1"
+            title={agent?.approvals.latest?.choice ?? undefined}
+          >
+            {agent?.approvals.latest
+              ? `${agent.approvals.latest.choice ?? "—"} · ${agent.approvals.latest.decided_by ?? "—"} · ${fmtDur(agent.approvals.latest.duration_ms)} · ${
+                  agent.approvals.latest.granted === true
+                    ? "granted"
+                    : agent.approvals.latest.granted === false
+                      ? "not granted"
+                      : "pending"
+                }`
+              : (agent?.approvals.reason ?? "—")}
+          </div>
+          {agent && agent.approvals.recent.length > 0 && (
+            <details className="mt-1 text-[14px] text-t2">
+              <summary className="cursor-pointer">Recent approvals</summary>
+              <ul className="mt-1 flex flex-col gap-0.5">
+                {agent.approvals.recent.slice(0, 5).map((a, i) => (
+                  <li
+                    key={`${a.tool_call_id ?? a.start ?? i}`}
+                    className="truncate"
+                    title={a.pattern_key ?? undefined}
+                  >
+                    {a.pattern_key ?? "approval"} · {a.choice ?? "—"} ·{" "}
+                    {a.granted === true ? "granted" : a.granted === false ? "denied" : "pending"} ·{" "}
+                    {fmtDur(a.duration_ms)}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[14px]">
+          <span className="text-t2">Errors</span>
+          <span className={agent && agent.errors.count > 0 ? "text-crit" : "text-ok"}>
+            {agent ? `${agent.errors.count} · latest ${agent.errors.latest?.name ?? "—"} · rc ${rc(agent.errors.latest)}` : "—"}
+          </span>
+          <span className="text-t2">Retries</span>
+          <span className="truncate text-t2" title={agent?.errors.retry_reason ?? undefined}>
+            {agent?.errors.retry_count ?? "—"} · not exposed
+          </span>
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
 /* ---------- Voice panel ---------- */
 
 export function VoicePanel() {
   const v = useStore((s) => s.voice);
   const ampHist = useStore((s) => s.ampHist);
+  const telemetry = useStore((s) => s.telemetry);
+  const src = telemetry.sources["voice"];
+  const live = src?.status === "ok";
+  const partial = src?.status === "partial";
+  const fresh = live ? "LIVE" : partial ? "PARTIAL" : "UNAVAILABLE";
   return (
-    <Panel title="Voice Ops" fresh="MOCK" ts={v.ts} className="hud-panel--magenta">
+    <Panel title="Voice Ops" fresh={fresh} ts={v.ts} className="hud-panel--magenta">
+      {src && (
+        <div
+          className={`mb-1 rounded px-1.5 py-1 text-[12px] ${live ? "bg-ok/10 text-ok" : "hatch text-crit"}`}
+          title={live ? undefined : src.reason ?? undefined}
+        >
+          {live ? "XTTS/RVC reachable — request telemetry pending" : "UNAVAILABLE — "}
+          {live ? "" : reasonText(src.reason)}
+          {partial ? " · one voice service degraded" : ""}
+        </div>
+      )}
       <div className="grid grid-cols-3 gap-x-2 gap-y-0.5">
-        <Stat label="TTFA" value={v.ttfa ? v.ttfa.toFixed(2) : "—"} unit="s" />
-        <Stat label="Synth" value={v.synthMs ? (v.synthMs / 1000).toFixed(1) : "—"} unit="s" />
-        <Stat label="RTF" value={v.rtf || "—"} />
-        <Stat label="Audio" value={v.audioS ? v.audioS.toFixed(0) : "—"} unit="s" />
-        <Stat label="Queue" value={v.chunkQueue} />
-        <Stat label="GPU" value={v.gpuAllocPct ? v.gpuAllocPct.toFixed(0) : "—"} unit="%" />
+        <Stat label="TTFA" value={live && v.ttfa ? v.ttfa.toFixed(2) : "—"} unit="s" />
+        <Stat label="Synth" value={live && v.synthMs ? (v.synthMs / 1000).toFixed(1) : "—"} unit="s" />
+        <Stat label="RTF" value={live && v.rtf ? v.rtf.toFixed(3) : "—"} />
+        <Stat label="Audio" value={live && v.audioS ? v.audioS.toFixed(0) : "—"} unit="s" />
+        <Stat label="Queue" value={live ? v.chunkQueue : "—"} />
+        <Stat label="GPU" value={live && v.gpuAllocPct ? v.gpuAllocPct.toFixed(0) : "—"} unit="%" />
       </div>
       <div className="text-[14px] text-t1">
         {v.ttsEngine} · playback: <span className={v.playback === "playing" ? "text-ok" : "text-t2"}>{v.playback}</span>

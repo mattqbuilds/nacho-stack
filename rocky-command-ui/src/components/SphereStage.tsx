@@ -691,6 +691,30 @@ export default function SphereStage() {
   const alertActive = useStore((s) =>
     s.alerts.some((a) => !a.ack && a.severity === "crit"),
   );
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    let raf = 0;
+    // R3F mounts its drawing buffer at the canvas default (300x150) when the
+    // stage has not laid out yet. Force a resize frame after mount and whenever
+    // the stage settles so the face viewport matches the container.
+    const fix = () => window.dispatchEvent(new Event("resize"));
+    const rafId = requestAnimationFrame(fix);
+    const timer = window.setTimeout(fix, 250);
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(fix);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(timer);
+    };
+  }, []);
   // Dev-only test hook (stripped from production by the DEV gate, consistent with
   // the __ROCKY_RENDER__ surface): lets scripts/ exercise the Operations rendering
   // path deterministically instead of waiting for measured GPU pressure to trip it.
@@ -707,7 +731,7 @@ export default function SphereStage() {
     };
   }, []);
   return (
-    <div className="relative h-full w-full">
+    <div ref={stageRef} className="relative h-full w-full">
       <Canvas
         // Phase 3: slightly tighter framing so the face holds ~3/4 of the
         // stage height at dashboard size (was 3.2 — the face read small).

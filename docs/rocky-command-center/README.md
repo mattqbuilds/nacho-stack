@@ -17,6 +17,26 @@
 | 07 | [Integration Plan](07-integration-plan.md) | Phases, acceptance tests, build order |
 | 08 | [Telemetry Bridge Design](08-telemetry-bridge-design.md) | 2026-12-12 source re-verification, deltas, `rocky-ops` backend spec |
 
+## Current implementation status (2026-12-23)
+
+See [Phase 2 implementation record](phase2-implementation.md) and
+[Phase 3 agent-lifecycle record](phase3-implementation.md). In short:
+`rocky-ops` has real adapters for kanban, host, nvidia-smi, Strata, voice
+probes, Hermes gateway, Frigate, and a Phase 3 Hermes agent-lifecycle projection
+(OTel spans + session metadata, with a verification gate); the React UI is
+built and consumes `/api/snapshot`, including an `AgentActivity` panel and live
+approval/kanban counters. XTTS/RVC and Frigate are not running on this host, so
+those subjects are honestly UNAVAILABLE with reasons. The mock
+mission/approvals remain only as explicitly badged prototype content. The new
+Phase 3 backend/UI were verified on staging ports 8421/4174; production 8420/
+4173 still serve the Phase 2 build until a restart is approved. Nothing is
+committed or pushed.
+
+**Stale note:** this README's 2026-12-11 probe list says XTTS `:59720/health`
+and RVC `:59721/health` return ok. They are not running now; the Phase 2
+adapter reports the refusal with a reason. Treat the 2026-12-11 list as
+historical, not current.
+
 ## Hard constraints (from spec §12, non-negotiable)
 
 1. 100% local. No cloud, no CDN, no external fonts/telemetry. All assets bundled.

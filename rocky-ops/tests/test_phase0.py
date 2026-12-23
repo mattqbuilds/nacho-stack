@@ -101,7 +101,7 @@ def test_health_endpoint(tmp_path, monkeypatch):
         assert r.status_code == 200
         body = r.json()
         assert body["status"] == "ok"
-        # Phase 1 transition (doc 07): phase string advanced from 0-scaffold
-        # to 1-kanban; the honest-degradation note contract is unchanged.
-        assert body["phase"] == "1-kanban"
-        assert "UNAVAILABLE" in body["note"]
+        # Phase 3 transition: 2-real-telemetry -> 3-agent-lifecycle; the
+        # honest-degradation note contract is unchanged.
+        assert body["phase"] == "3-agent-lifecycle"
+        assert "no mock telemetry" in body["note"]

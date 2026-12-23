@@ -12,12 +12,17 @@ export function StatusRibbon() {
   const agentState = useStore(selectAgentState);
   const speaking = useStore((s) => s.ttsSpeaking);
   const services = useStore((s) => s.services);
-  const approvals = useStore((s) => s.approvals);
-  const mission = useStore((s) => s.mission);
+  const agent = useStore((s) => s.agent);
+  const kanban = useStore((s) => s.kanban);
 
-  const pending = approvals.filter((a) => a.status === "pending");
+  // Live approvals, not the badged prototype list. A tool call is not a
+  // completed task; the agent projection carries its own lifecycle.
+  const pending = agent?.approvals.pending ?? 0;
   const okCount = services.filter((s) => s.status === "ok").length;
   const allOk = okCount === services.length;
+  const liveDone = kanban.sourceState === "LIVE" ? kanban.rollup?.done : null;
+  const liveTotal = kanban.sourceState === "LIVE" ? kanban.rollup?.total : null;
+  const progress = liveTotal && liveTotal > 0 ? Math.round(((liveDone ?? 0) / liveTotal) * 100) : null;
 
   return (
     <div
@@ -59,7 +64,7 @@ export function StatusRibbon() {
         </span>
       </span>
 
-      {pending.length > 0 && (
+      {pending > 0 && (
         <span
           className="t-status shrink-0 rounded border px-1.5 py-px"
           style={{
@@ -67,12 +72,13 @@ export function StatusRibbon() {
             borderColor: "rgba(255,179,0,0.5)",
           }}
         >
-          {pending.length} PENDING APPROVAL{pending.length > 1 ? "S" : ""}
+          {pending} PENDING APPROVAL{pending > 1 ? "S" : ""}
         </span>
       )}
 
       <span className="t-label ml-auto hidden min-w-0 shrink truncate portrait:inline">
-        {okCount}/{services.length} LINKS · {mission.verified}/{mission.total} · {mission.stage}
+        {okCount}/{services.length} LINKS ·{" "}
+        {progress !== null ? `${progress}% live kanban` : "kanban —"}
       </span>
     </div>
   );

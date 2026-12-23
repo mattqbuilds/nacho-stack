@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "./store";
-import { startMockFeed, stopMockFeed } from "./mock/feed";
-import { startSnapshotPolling, stopSnapshotPolling } from "./live/snapshot";
+import { startTelemetryPolling, stopTelemetryPolling } from "./live/telemetry";
 import SphereStage from "./components/SphereStage";
 import {
   ActivityStream,
+  AgentPanel,
   ApprovalsPanel,
   HardwarePanel,
   LLMPanel,
   MissionPanel,
+  SourcesPanel,
   VisionPanel,
   VoicePanel,
 } from "./components/Panels";
@@ -32,6 +33,16 @@ function TopBar() {
   }, []);
   const alerts = useStore((s) => s.alerts).filter((a) => !a.ack);
   const setAuditOpen = useStore((s) => s.setAuditOpen);
+  const telemetry = useStore((s) => s.telemetry);
+  const sourceCount = Object.keys(telemetry.sources).length;
+  const okCount = Object.values(telemetry.sources).filter((s) => s.status === "ok").length;
+  const badge =
+    sourceCount === 0
+      ? "NO TELEMETRY"
+      : okCount === sourceCount
+        ? "LIVE TELEMETRY"
+        : "DEGRADED TELEMETRY";
+  const badgeColor = sourceCount === 0 ? "var(--color-t2)" : okCount === sourceCount ? "var(--color-cyan)" : "var(--color-warn)";
   return (
     /* Phase 1 (portrait): flex children get shrink-0 + whitespace-nowrap so
        nothing reflows into wrapped text; secondary badges shorten via the
@@ -39,9 +50,9 @@ function TopBar() {
     <header className="glass-bar flex h-12 items-center gap-3 overflow-hidden px-4 portrait:gap-2">
       {/* Phase 5: wordmark on the shared type token (was an ad-hoc 19px). */}
       <span className="t-app shrink-0 whitespace-nowrap">ROCKY // COMMAND CENTER</span>
-      <span className="t-status badge-mock shrink-0 whitespace-nowrap rounded px-2 py-0.5">
-        <span className="portrait:hidden">MOCK DATA — Phase 1 prototype</span>
-        <span className="hidden portrait:inline">MOCK · PROTO</span>
+      <span className="t-status shrink-0 whitespace-nowrap rounded border px-2 py-0.5" style={{ color: badgeColor, borderColor: badgeColor }}>
+        <span className="portrait:hidden">{badge}</span>
+        <span className="hidden portrait:inline">{sourceCount === 0 ? "NO TELEMETRY" : okCount === sourceCount ? "LIVE" : "DEGRADED"}</span>
       </span>
       <span className="t-status shrink-0 whitespace-nowrap rounded border border-ok/40 bg-ok/10 px-2 py-0.5 text-ok">
         <span className="portrait:hidden">LOCAL · 100% PRIVATE</span>
@@ -77,11 +88,14 @@ function ServicePip({ s }: { s: ServiceStat }) {
 
 function BottomBar() {
   const services = useStore((s) => s.services);
-  const mission = useStore((s) => s.mission);
   const llm = useStore((s) => s.llm);
-  const approvals = useStore((s) => s.approvals).filter((a) => a.status === "pending").length;
+  const agent = useStore((s) => s.agent);
+  const kanban = useStore((s) => s.kanban);
+  const approvals = agent?.approvals.pending ?? 0;
   const lastUpdate = useStore((s) => s.lastUpdate);
-  const progress = Math.round((mission.verified / mission.total) * 100);
+  const liveDone = kanban.sourceState === "LIVE" ? kanban.rollup?.done : null;
+  const liveTotal = kanban.sourceState === "LIVE" ? kanban.rollup?.total : null;
+  const progress = liveTotal && liveTotal > 0 ? Math.round(((liveDone ?? 0) / liveTotal) * 100) : null;
   const ready = services.every((s) => s.status === "ok");
   return (
     /* D-3: portrait condenses the footer to one row — readiness/mission/
@@ -99,7 +113,9 @@ function BottomBar() {
       {/* D-3: mission progress moved to the status ribbon (portrait). */}
       <div className="flex flex-col portrait:hidden">
         <span className="t-label">Mission progress</span>
-        <span className="num t-bar text-cyan">{progress}% · {mission.stage}</span>
+        <span className="num t-bar text-cyan">
+        {progress !== null ? `${progress}% · live kanban` : "— · awaiting kanban"}
+      </span>
       </div>
       <div className="divider-v h-8 portrait:hidden" />
       <div className="flex flex-col">
@@ -153,14 +169,11 @@ function AuditDrawer() {
 
 export default function App() {
   useEffect(() => {
-    startMockFeed();
-    // Phase D: live Hermes kanban polling (rocky-ops /ops/api/snapshot).
-    // Independent of the mock feed — task state never drives agent state.
-    startSnapshotPolling();
-    return () => {
-      stopMockFeed();
-      stopSnapshotPolling();
-    };
+    // Phase 2: one live snapshot loop feeds kanban + hardware/LLM/voice
+    // telemetry from rocky-ops. The mock feed is intentionally not started:
+    // no mock values may appear as live while a real source exists.
+    startTelemetryPolling();
+    return () => stopTelemetryPolling();
   }, []);
 
   // ---- Rocky voice: XTTS server @ 127.0.0.1:59720 via the /tts dev proxy ----
@@ -327,6 +340,7 @@ export default function App() {
         >
           <div className="flex h-full w-[300px] flex-col gap-3 overflow-y-auto border-r border-line p-3">
             <MissionPanel />
+            <AgentPanel />
             <ApprovalsPanel />
             <ActivityStream />
           </div>
@@ -382,6 +396,7 @@ export default function App() {
             <LLMPanel />
             <HardwarePanel />
             <VoicePanel />
+            <SourcesPanel />
             <VisionPanel />
           </div>
         </aside>

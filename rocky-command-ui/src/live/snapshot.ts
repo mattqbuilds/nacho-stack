@@ -39,7 +39,7 @@ function isTask(x: unknown): x is KanbanTask {
 
 /** Validate the actual backend shape (sources["hermes.kanban"].view) before
  *  anything reaches the store — malformed data is rejected, never patched up. */
-function parseSnapshot(json: unknown): ParseResult {
+export function parseSnapshot(json: unknown): ParseResult {
   if (typeof json !== "object" || json === null) {
     return { ok: false, error: "malformed response (not an object)" };
   }
