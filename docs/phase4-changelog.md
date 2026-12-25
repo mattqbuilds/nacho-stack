@@ -18,3 +18,8 @@
 
 - `phase4-bench` branch `engine-instrumentation-plan` commit `237087f` records the blocked build/gate and updates `MAINTENANCE_STATUS.json`, `BENCHMARK_SUMMARY.md`, `RCA.md`, and `RUNBOOK_DIFF.md`; push exit 0. Main remains `b3ef9c7`; no build tag.
 - This changelog and `docs/phase4-bench.md` update the pointer; commit/push to `mattqbuilds/nacho-stack`.
+
+## Run6 7b recovery (2026-12-25)
+
+- `7b-post-restore-check` is green after the harness fix: exit `130`, 127.1 s, `acceptance: true`, `PASS_WITH_LINGER`, `gateway_ok`/`http_ok` true, lease clean, zero stray clients. The original `124`/180.1 s record is preserved; the audit JSONL has 3 entries (130 false, 0 false, 130 true/`PASS_WITH_LINGER`).
+- Changes: 120 s CLI/gateway window, session-ID fallback when offset polling misses the line, lease check/clean, and decoupled HTTP/gateway status. See `docs/run6-7b-recovery.md`.
