@@ -4,11 +4,12 @@ Status: 2026-12-25. Storage and firewall are applied and verified. Samba is
 enabled/active and bound to `127.0.0.1:445` and `192.168.0.32:445`, with
 `RequiresMountsFor=/var/srv/media` honored. `pdbedit -L` lists
 `mediareader:992:` (pass), and `smbclient -L` lists `media` and `IPC$` (pass).
-The authenticated write test returned `NT_STATUS_BAD_NETWORK_NAME` on the first
-attempt and `NT_STATUS_LOGON_FAILURE` on two later attempts; neither is a write
-denial, so the read-only write test is inconclusive. A clean user-local
-re-run is required. The bind/firewall/mount/8081/GPU checks pass. No reboot
-was run.
+The authenticated write test was later confirmed `NT_STATUS_ACCESS_DENIED` after
+the SELinux label fix; the earlier `BAD_NETWORK_NAME`/`LOGON_FAILURE` matrix is
+historical. A read-only verification pass ran at 2026-12-25T16:19-07:00 on the
+current boot (`uptime` 3d 15:28; no reboot occurred). `8081` was HTTP 200 with a
+loopback listener; `8080` had no listener and returned `000` and was left
+untouched. See "Verification pass" below.
 
 ## Scope and constraints
 
@@ -305,5 +306,39 @@ SELinux denial, check `journalctl -u smb`/AVC; do not disable SELinux.
 To revert storage, restore the fstab backup, `systemctl daemon-reload`, and
 remount `/var/mnt/{media,linux_data,nvme_data}`. To revert Samba, restore the
 smb.conf backup and stop/disable `smb`; the `mediareader` account and ACLs can
-be removed if desired. Firewall rollback is re-adding the removed rules from the
-before snapshot.
+be removed if desired. Firewall rollback is re-adding the removed rules from
+the before snapshot.
+
+## Verification pass — 2026-12-25T16:19-07:00 (current boot; no reboot observed)
+
+Requested as a post-reboot pass, but `uptime` at the start was `3 days, 15:28`; no reboot occurred during this pass. This is a current-boot read-only verification. `/tmp/verify-post-reboot.sh` was created and run; it exited 0 with `RESULT=OK`.
+
+| Mount | Source | Filesystem/options | Sentinel/status |
+|---|---|---|---|
+| `/var/srv/media` | `/dev/sda1` | ext4 `rw,noatime,seclabel` | `/var/srv/media/.media-ok` exists (root-owned 0644) |
+| `/var/srv/data` | `/dev/sdc1` | ext4 `rw,noatime,seclabel` | — |
+| `/var/srv/archive` | `/dev/nvme1n1p1` | ext4 `rw,noatime,seclabel` | — |
+
+`findmnt --verify`: `0 parse errors, 1 error, 1 warning` (exit 1):
+- `/home`: wrong order (`/var/home` specified before `/var`) and non-canonical target path. This is unrelated to `/var/srv`; `/etc/fstab` was not modified.
+
+Samba and firewall:
+- `systemctl is-enabled smb` -> `enabled`; `is-active` -> `active`.
+- `RequiresMountsFor=/var/srv/media`; `/etc/systemd/system/smb.service.d/requires-media.conf` is present.
+- `ss -tlnp | grep ':445'` shows only `127.0.0.1:445` and `192.168.0.32:445`; no `0.0.0.0` listener.
+- Firewall rich rules: only `rule family="ipv4" source address="192.168.0.0/24" port port="445" protocol="tcp" accept`; no `1025-65535` range.
+- `systemctl --failed`: only `logrotate.service` (unrelated; not modified).
+
+GPUs and AI endpoints:
+- RTX 3060 Ti (0): 3738/8192 MiB, driver `620.85.02`.
+- RTX 3060 (1): 72/12288 MiB, driver `620.85.02`.
+- `127.0.0.1:8081` listener: `llama` pid `658198`; `GET /v1/models` -> HTTP `200`.
+- `127.0.0.1:8080`: no listener; `GET /v1/models` -> HTTP `000`.
+- No reboot occurred, so `8081` did not drop across a reboot; it remained up. `8081` is not supervised by a systemd unit. `8080` was not launched, restarted, stopped, or otherwise touched; it remains down/no listener.
+- No AI/model configs were edited; no inference service was restarted or supervised.
+
+Interactive TTY items still pending:
+- `sudo pdbedit -L` and an authenticated `smbclient` listing/write were not re-run in this pass (password/TTY prompt). The prior authenticated write denial (`NT_STATUS_ACCESS_DENIED`) and no-file result remain documented in the Samba section.
+- The `findmnt --verify` `/home` ordering error/warning is a separate system path issue; it was not fixed under this scope.
+
+Preservation: mounts, `.media-ok`, `smb` enabled/active, the two 445 binds, the LAN-only 445 firewall rule, and both GPU drivers are intact. No AI configs were edited and no inference service was restarted.
