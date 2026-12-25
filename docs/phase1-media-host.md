@@ -90,7 +90,7 @@ library set remains:
 `smb.service` drop-in at `/etc/systemd/system/smb.service.d/requires-media.conf`
 contains `RequiresMountsFor=/var/srv/media`.
 
-## Samba (enabled; account/listing pass; write test inconclusive)
+## Samba (enabled; account/listing pass; read-only write denial confirmed)
 
 - Backup: `/etc/samba/smb.conf.phase1.bak.20261225T082521`
 - Pre-bind config backup: `/etc/samba/smb.conf.phase1.bindbak.20261225T153520Z`
@@ -119,18 +119,24 @@ contains `RequiresMountsFor=/var/srv/media`.
 - `ls -la /var/srv/media/phase1-write-test.txt` and
   `/var/srv/media/media/phase1-write-test.txt` both report no such file; no
   stray SMB write.
+- Post-label/restart verification: `smbclient //127.0.0.1/media -U mediareader
+  -c 'ls'` lists `.`, `..`, `.media-ok`, and `media`; the `put` returns
+  `NT_STATUS_ACCESS_DENIED opening remote file \phase1-write-test.txt`; no file
+  at either path. The read-only denial is confirmed.
 - Config recheck: `[media] path = /var/srv/media`, `read only = yes` (explicit;
   read-only is also the default), `valid users = mediareader`,
   `force user/group = mediareader`, `server min protocol = SMB2`,
   `interfaces = 127.0.0.1 192.168.0.32`, listeners only on those two IPv4
-  addresses. The share definition is correct; the failure is at the tree stage.
+  addresses. The share definition was correct; the earlier tree failure was
+  the unlabeled media path, resolved by the SELinux label fix/restart.
 - Supplementary local filesystem write attempts as `mediareader`:
   `touch /var/srv/media/.phase1-write-test` and
   `touch /var/srv/media/media/movies/.phase1-write-test` both return
   `Permission denied`; no stray files. This is not the SMB read-only test.
-- The SMB write denial has **not** been confirmed; the post-reset attempt
-  returned a tree error, not `NT_STATUS_ACCESS_DENIED`/`Permission denied`.
-  The next step is the isolated `ls`/SMB3/LAN-IP matrix below.
+- The SMB write denial is **confirmed**: the post-label/restart `put` returns
+  `NT_STATUS_ACCESS_DENIED opening remote file \phase1-write-test.txt` and no
+  file is created. The isolated matrix above is superseded by this
+  default-protocol result.
 
 ### Activation / verification output
 
@@ -217,44 +223,30 @@ The bind was changed from `lo enp7s0` to the two IPv4 addresses after the first
 check showed Samba also listening on IPv6 loopback/link-local addresses.
 `testparm` is clean and `smb` was restarted. The pre-bind config is backed up.
 
-### Next step (isolated write-test matrix)
+### Final verification (completed)
 
-The SELinux label fix is applied and verified; restart `smb`, then run the
-matrix below. The listing pass is confirmed; the write denial is still
-unconfirmed. The transcript does not cleanly separate the `-L` probe from the
-`put`, so run these separately, typing the new password at each prompt (do not
-paste it):
+After the SELinux label fix and `sudo systemctl restart smb`:
 
-Restart first:
 ```
-sudo systemctl restart smb
+$ smbclient //127.0.0.1/media -U mediareader -c 'ls'
+Password for [WORKGROUP\mediareader]:
+  .                                   D        0  Fri Dec 25 08:24:51 2026
+  ..                                  D        0  Fri Dec 25 08:24:51 2026
+  .media-ok                           H        0  Fri Dec 25 08:24:51 2026
+  media                               D        0  Thu Dec 24 19:48:20 2026
+
+                479597204 blocks of size 1024. 455161448 blocks available
+$ smbclient //127.0.0.1/media -U mediareader -c 'put /tmp/phase1-smb-write-test.txt phase1-write-test.txt'
+Password for [WORKGROUP\mediareader]:
+NT_STATUS_ACCESS_DENIED opening remote file \phase1-write-test.txt
+$ ls -la /var/srv/media/phase1-write-test.txt /var/srv/media/media/phase1-write-test.txt
+ls: cannot access '/var/srv/media/phase1-write-test.txt': No such file or directory
+ls: cannot access '/var/srv/media/media/phase1-write-test.txt': No such file or directory
 ```
 
-1. Share access / tree:
-```
-smbclient //127.0.0.1/media -U mediareader -c 'ls'
-```
-Expected: a directory listing. If this also returns `BAD_NETWORK_NAME`, the
-direct-share/UNC path is the issue, not the write policy.
-
-2. SMB3 explicit:
-```
-smbclient //127.0.0.1/media -U mediareader -m SMB3 -c 'put /tmp/phase1-smb-write-test.txt phase1-write-test.txt'
-```
-Expected: an access denial and no file. If SMB3 works but the default does
-not, it is a protocol-negotiation issue; if it still returns
-`BAD_NETWORK_NAME`, the tree is the issue.
-
-3. LAN IP:
-```
-smbclient //192.168.0.32/media -U mediareader -c 'put /tmp/phase1-smb-write-test.txt phase1-write-test.txt'
-```
-Expected: the same as step 2. If the LAN IP works and loopback does not, the
-`127.0.0.1` UNC/loopback path is the issue.
-
-Paste all full outputs. Do not change the share from read-only to writable to
-“make the test pass”; the expected result is a denial. If a file appears, stop
-and clean it up; that would mean the read-only policy failed, not passed.
+The `ls` succeeds; the write is denied; no file is created. The read-only
+policy is verified. The isolated matrix above is superseded by this
+default-protocol result. No reboot.
 
 ## SELinux label fix (applied)
 
@@ -278,8 +270,9 @@ Read-only config: `[media]` has `path=/var/srv/media`, `read only=yes`
 `create mask=0644`, and `veto files`; no edit is needed. `testparm` omits
 `read only` because it is the default/omitted, not because it is missing.
 
-Next: restart `smb`, then run the `ls`/write matrix above. The write denial is
-still unconfirmed; do not change the share to writable. If `ls` fails with an
+Restart completed; final verification above confirms `ls` works and the write
+returns `NT_STATUS_ACCESS_DENIED` with no file. The read-only policy is
+verified. Do not change the share to writable. If a future `ls` fails with an
 SELinux denial, check `journalctl -u smb`/AVC; do not disable SELinux.
 
 ## Preservation checks
@@ -288,6 +281,11 @@ SELinux denial, check `journalctl -u smb`/AVC; do not disable SELinux.
   unloaded (NemoChonk-Nano-95B-A7B-Preview-MXFP4, Gemma 4 12B QAT).
 - Both GPUs are present: RTX 3060 Ti (0) and RTX 3060 (1), driver 620.85.02.
 - `/var/srv/{media,data,archive}` and `/var/srv/media/.media-ok` are intact.
+- After the `smb` restart, `http://127.0.0.1:8081/v1/models` remains 200; both
+  GPUs are present (RTX 3060 Ti 0, RTX 3060 1), driver 620.85.02;
+  `/var/srv/media` remains mounted from `/dev/sda1` ext4; `smb` is active; no
+  stray write file. `8080` returned `000` (not the doc's target; flag it if
+  Strata was expected there).
 - The only failed systemd unit is `logrotate.service`; it is unrelated to this
   rollout and was not modified. Bazzite itself is running.
 - No reboot was run.
