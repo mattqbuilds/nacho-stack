@@ -219,9 +219,16 @@ check showed Samba also listening on IPv6 loopback/link-local addresses.
 
 ### Next step (isolated write-test matrix)
 
-The listing pass is confirmed; the write still returns a tree error. The
-transcript does not cleanly separate the `-L` probe from the `put`, so run
-these separately, typing the new password at each prompt (do not paste it):
+The SELinux label fix is applied and verified; restart `smb`, then run the
+matrix below. The listing pass is confirmed; the write denial is still
+unconfirmed. The transcript does not cleanly separate the `-L` probe from the
+`put`, so run these separately, typing the new password at each prompt (do not
+paste it):
+
+Restart first:
+```
+sudo systemctl restart smb
+```
 
 1. Share access / tree:
 ```
@@ -249,6 +256,32 @@ Paste all full outputs. Do not change the share from read-only to writable to
 “make the test pass”; the expected result is a denial. If a file appears, stop
 and clean it up; that would mean the read-only policy failed, not passed.
 
+## SELinux label fix (applied)
+
+Root cause: `/var/srv/media` and its contents were `unlabeled_t`; `smbd_t`
+could not access them. The `semanage` rule was absent.
+
+- `semanage fcontext -a -t samba_share_t '/var/srv/media(/.*)?'` (or `-m` if
+  already defined); no existing rule was found.
+- `restorecon -RFv /var/srv/media` relabeled:
+  `/var/srv/media`, `/var/srv/media/lost+found`,
+  `/var/srv/media/.media-ok`, `/var/srv/media/media`,
+  `/var/srv/media/media/movies`, `/var/srv/media/media/music`,
+  `/var/srv/media/media/tv`.
+- `ls -Zd` now shows `system_u:object_r:samba_share_t:s0` for the root and
+  those subtrees.
+- `matchpathcon -V /var/srv/media` -> `/var/srv/media verified.`
+- `smbd` remains `system_u:system_r:smbd_t:s0`.
+
+Read-only config: `[media]` has `path=/var/srv/media`, `read only=yes`
+(duplicate line), `valid users`/`force user`/`force group=mediareader`,
+`create mask=0644`, and `veto files`; no edit is needed. `testparm` omits
+`read only` because it is the default/omitted, not because it is missing.
+
+Next: restart `smb`, then run the `ls`/write matrix above. The write denial is
+still unconfirmed; do not change the share to writable. If `ls` fails with an
+SELinux denial, check `journalctl -u smb`/AVC; do not disable SELinux.
+
 ## Preservation checks
 
 - `http://127.0.0.1:8081/v1/models` returns HTTP 200; the two listed models are
@@ -264,6 +297,10 @@ and clean it up; that would mean the read-only policy failed, not passed.
 - `/etc/fstab.phase1.bak.20261225T082333` — pre-edit fstab.
 - `/etc/samba/smb.conf.phase1.bak.20261225T082521` — pre-install Samba config.
 - `/etc/samba/smb.conf.phase1.bindbak.20261225T153520Z` — pre-bind Samba config.
+- SELinux fcontext rule: `/var/srv/media(/.*)? -> samba_share_t`. Revert with
+  `sudo semanage fcontext -d '/var/srv/media(/.*)?'` and
+  `sudo restorecon -RFv /var/srv/media` (returns to the default `var_t`, not
+  the original unlabeled_t).
 - Firewall snapshots: `~/.hermes/cache/scratch/firewall-before-*` and
   `firewall-after-*`; nft capture: `nft-after-*`.
 
