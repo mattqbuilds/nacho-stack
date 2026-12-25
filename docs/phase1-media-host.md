@@ -2,11 +2,13 @@
 
 Status: 2026-12-25. Storage and firewall are applied and verified. Samba is
 enabled/active and bound to `127.0.0.1:445` and `192.168.0.32:445`, with
-`RequiresMountsFor=/var/srv/media` honored. `pdbedit -L` now lists
-`mediareader:992:` (pass). The SMB listing/read-only write test is blocked at
-the password prompt: the agent must not handle the password, so the
-authenticated commands must be run by the user locally. The bind/firewall/
-mount/8081/GPU checks pass. No reboot was run.
+`RequiresMountsFor=/var/srv/media` honored. `pdbedit -L` lists
+`mediareader:992:` (pass), and `smbclient -L` lists `media` and `IPC$` (pass).
+The authenticated write test returned `NT_STATUS_BAD_NETWORK_NAME` on the first
+attempt and `NT_STATUS_LOGON_FAILURE` on two later attempts; neither is a write
+denial, so the read-only write test is inconclusive. A clean user-local
+re-run is required. The bind/firewall/mount/8081/GPU checks pass. No reboot
+was run.
 
 ## Scope and constraints
 
@@ -101,18 +103,19 @@ contains `RequiresMountsFor=/var/srv/media`.
 - `smb` enabled/active; `RequiresMountsFor=/var/srv/media`; `Requires` includes
   `var-srv-media.mount`; the mount unit is active/mounted.
 - `pdbedit -L` lists `mediareader:992:` (exit 0) — account pass.
-- `smbclient -L 127.0.0.1 -U mediareader -N` (no password supplied) returns
-  `NT_STATUS_LOGON_FAILURE`; that is expected without a credential. The agent
-  must not ask for/log the password, so the authenticated listing and write test
-  are pending the user's local `smbclient` run. The a7f5ac6 blocker note is
-  superseded for the account listing; the SMB auth step remains pending.
+- `smbclient -L 127.0.0.1 -U mediareader` lists `media` and `IPC$` — listing pass.
+- `smbclient //127.0.0.1/media -U mediareader -c 'put ...'` returned
+  `NT_STATUS_BAD_NETWORK_NAME` on the first attempt and
+  `NT_STATUS_LOGON_FAILURE` on two later attempts. Neither is an access/write
+  denial; the read-only write test is inconclusive. A clean user-local re-run
+  with the same credentials and a full captured output is required. The agent
+  must not ask for/log the password.
 - Supplementary local filesystem write attempts as `mediareader`:
   `touch /var/srv/media/.phase1-write-test` and
   `touch /var/srv/media/media/movies/.phase1-write-test` both return
   `Permission denied`; no stray files. This is not the SMB read-only test.
-- The SMB read-only write test against `//127.0.0.1/media` has not been run
-  because the agent cannot authenticate without the password; it is pending the
-  user-local authenticated command below.
+- The SMB write denial has **not** been confirmed; the attempts above returned
+  tree/auth errors, not `NT_STATUS_ACCESS_DENIED`/`Permission denied`.
 
 ### Activation / verification output
 
@@ -137,23 +140,52 @@ LISTEN 0 50 127.0.0.1:445 0.0.0.0:*
 LISTEN 0 50 192.168.0.32:445 0.0.0.0:*
 ```
 
+User-local SMB results (from the session):
+
+```
+$ smbclient -L 127.0.0.1 -U mediareader
+Password for [WORKGROUP\mediareader]:
+
+        Sharename       Type      Comment
+        ---------       ----      -------
+        media           Disk
+        IPC$            IPC       IPC Service (Nacho Media)
+SMB1 disabled -- no workgroup available
+
+$ smbclient //127.0.0.1/media -U mediareader -c 'put /tmp/phase1-smb-write-test.txt phase1-write-test.txt'
+Password for [WORKGROUP\mediareader]:
+tree connect failed: NT_STATUS_BAD_NETWORK_NAME
+
+$ smbclient //127.0.0.1/media -U mediareader -c 'put /tmp/phase1-smb-write-test.txt phase1-write-test.txt'
+Password for [WORKGROUP\mediareader]:
+session setup failed: NT_STATUS_LOGON_FAILURE
+
+$ smbclient //127.0.0.1/media -U mediareader -c 'put /tmp/phase1-smb-write-test.txt phase1-write-test.txt'
+Password for [WORKGROUP\mediareader]:
+session setup failed: NT_STATUS_LOGON_FAILURE
+```
+
+The first listing confirms `media`; the three write attempts returned tree/auth
+errors, not a write denial.
+
 The bind was changed from `lo enp7s0` to the two IPv4 addresses after the first
 check showed Samba also listening on IPv6 loopback/link-local addresses.
 `testparm` is clean and `smb` was restarted. The pre-bind config is backed up.
 
-### Next step (user-local authenticated check)
+### Next step (user-local write-test re-run)
 
-Run these in your own terminal, typing the password at the prompt (do not paste
-it here):
+The authenticated listing is confirmed (`media`, `IPC$`). The three write attempts
+returned tree/auth errors, not a denial. Re-run the write command once in your
+own terminal, typing the password at the prompt (do not paste it here):
 
 ```
-smbclient -L 127.0.0.1 -U mediareader
 smbclient //127.0.0.1/media -U mediareader -c 'put /tmp/phase1-smb-write-test.txt phase1-write-test.txt'
 ```
 
-Expected: the first lists `media`; the second reports a write denial
-(`NT_STATUS_ACCESS_DENIED` / `Permission denied`) and leaves no
-`phase1-write-test.txt`. Paste the outputs (no password); I will update this doc,
+Expected: a write denial (`NT_STATUS_ACCESS_DENIED` / `Permission denied`) and
+no `phase1-write-test.txt`. If it still returns `BAD_NETWORK_NAME` or
+`LOGON_FAILURE`, paste the full command/output so the failure can be treated as
+an unresolved SMB tree/auth issue, not a denial. I will then update this doc,
 commit, and push. No reboot.
 
 ## Preservation checks
