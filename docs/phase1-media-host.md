@@ -9,7 +9,14 @@ the SELinux label fix; the earlier `BAD_NETWORK_NAME`/`LOGON_FAILURE` matrix is
 historical. A read-only verification pass ran at 2026-12-25T16:19-07:00 on the
 current boot (`uptime` 3d 15:28; no reboot occurred). `8081` was HTTP 200 with a
 loopback listener; `8080` had no listener and returned `000` and was left
-untouched. See "Verification pass" below.
+untouched. After the reboot, a post-reboot pass at 2026-12-25T16:34:04-07:00
+(`uptime` 5 min) reported core OK but `8081` down (no listener/HTTP `000`); it
+was not restarted or supervised. `8080` was up via `llama` pid `1845`/HTTP `200`,
+with `strata-jarvis.service` in `activating (auto-restart)`/`Result: exit-code`;
+it was not manually restarted or supervised. `/tmp/verify-post-reboot.sh` was
+missing after reboot, recreated, and rerun (exit 0; `RESULT=OK_CORE` plus
+`RESULT_NOTE=port_down_not_restarted_or_supervision_added`). See
+"Post-reboot verification" below.
 
 ## Scope and constraints
 
@@ -69,15 +76,18 @@ Mount/df table:
 
 ```
 /var/srv/media    /dev/sda1      ext4  458G   48K  435G   1%
-/var/srv/data     /dev/sdc1      ext4  117G   32K  116G   1%
-/var/srv/archive  /dev/nvme1n1p1 ext4  1.9T   36K  1.9T   1%
+/var/srv/data     /dev/sdb1      ext4  117G   32K  116G   1%
+/var/srv/archive  /dev/nvme0n1p1 ext4  1.9T   36K  1.9T   1%
 ```
 
-The old `/var/mnt/...` mountpoints are unmounted. `findmnt --verify` passes.
+The old `/var/mnt/...` mountpoints are unmounted. `findmnt --verify` reports
+one unrelated `/home` ordering error/warning (exit 1); all three `/var/srv`
+mounts are present with the expected UUIDs/options.
 
-NVMe `/dev/nvme1n1p1` was relabelled to `LINUX_ARCHIVE` with `e2label`; its
-UUID is unchanged (`97e8dae2-e403-46dd-99be-801ac62e5c1e`), and it remains
-mounted at `/var/srv/archive`.
+The archive filesystem is `/dev/nvme0n1p1` (UUID
+`97e8dae2-e403-46dd-99be-801ac62e5c1e`, unchanged from the earlier
+`/dev/nvme1n1p1` note) and is mounted at `/var/srv/archive`. It was relabelled
+to `LINUX_ARCHIVE` with `e2label`; the UUID is unchanged.
 
 The empty duplicate top-level `/var/srv/media/{movies,music,tv}` directories
 were removed with `rmdir` after confirming they were empty. The intended
@@ -316,8 +326,8 @@ Requested as a post-reboot pass, but `uptime` at the start was `3 days, 15:28`; 
 | Mount | Source | Filesystem/options | Sentinel/status |
 |---|---|---|---|
 | `/var/srv/media` | `/dev/sda1` | ext4 `rw,noatime,seclabel` | `/var/srv/media/.media-ok` exists (root-owned 0644) |
-| `/var/srv/data` | `/dev/sdc1` | ext4 `rw,noatime,seclabel` | — |
-| `/var/srv/archive` | `/dev/nvme1n1p1` | ext4 `rw,noatime,seclabel` | — |
+| `/var/srv/data` | `/dev/sdb1` | ext4 `rw,noatime,seclabel` | — |
+| `/var/srv/archive` | `/dev/nvme0n1p1` | ext4 `rw,noatime,seclabel` | — |
 
 `findmnt --verify`: `0 parse errors, 1 error, 1 warning` (exit 1):
 - `/home`: wrong order (`/var/home` specified before `/var`) and non-canonical target path. This is unrelated to `/var/srv`; `/etc/fstab` was not modified.
@@ -342,3 +352,53 @@ Interactive TTY items still pending:
 - The `findmnt --verify` `/home` ordering error/warning is a separate system path issue; it was not fixed under this scope.
 
 Preservation: mounts, `.media-ok`, `smb` enabled/active, the two 445 binds, the LAN-only 445 firewall rule, and both GPU drivers are intact. No AI configs were edited and no inference service was restarted.
+
+## Post-reboot verification — 2026-12-25T16:34:04-07:00 (reboot completed)
+
+The host was rebooted by the user outside the agent; `uptime` at the start was
+`5 min`. `/tmp/verify-post-reboot.sh` was absent after the reboot (`/tmp` was
+cleared), so it was recreated and run. The final run exited `0` with
+`RESULT=OK_CORE` and
+`RESULT_NOTE=port_down_not_restarted_or_supervision_added`. An initial run
+failed only because the script's GPU CSV parser did not trim the driver field;
+the parser was fixed and the rerun passed. No service was started, restarted,
+or supervised by this pass.
+
+| Mount | Source | UUID | Filesystem/options | Sentinel/status |
+|---|---|---|---|---|
+| `/var/srv/media` | `/dev/sda1` | `d9c7f843-e554-4fce-aea3-3ac471c98b72` | ext4 `rw,noatime,seclabel` | `/var/srv/media/.media-ok` exists |
+| `/var/srv/data` | `/dev/sdb1` | `35741e3c-e858-4504-a4ef-2ea35bea0c4d` | ext4 `rw,noatime,seclabel` | — |
+| `/var/srv/archive` | `/dev/nvme0n1p1` | `97e8dae2-e403-46dd-99be-801ac62e5c1e` | ext4 `rw,noatime,seclabel` | — |
+
+The device-node names for data/archive differ from the pre-reboot note
+(`/dev/sdb1` and `/dev/nvme0n1p1` now); the fstab uses UUIDs, and the mounted
+UUIDs/options are correct. `/var/srv/media/.media-ok` is present; data/archive
+have no sentinel (only media has a required marker).
+
+`findmnt --verify`: `0 parse errors, 1 error, 1 warning` (exit 1):
+- `/home`: wrong order (`/var/home` specified before `/var`) and non-canonical
+  target path. Unrelated to `/var/srv`; `/etc/fstab` was not modified.
+
+Samba and firewall:
+- `systemctl is-enabled smb` -> `enabled`; `is-active` -> `active`.
+- `RequiresMountsFor=/var/srv/media`; `/etc/systemd/system/smb.service.d/requires-media.conf` is present.
+- `ss -tlnp | grep ':445'` shows only `192.168.0.32:445` and `127.0.0.1:445`; no wildcard listener.
+- Firewall rich rules: only `rule family="ipv4" source address="192.168.0.0/24" port port="445" protocol="tcp" accept`; no `1025-65535` range.
+- `systemctl --failed`: none.
+
+GPUs and AI endpoints:
+- RTX 3060 Ti (0): 2678/8192 MiB, driver `620.85.02`.
+- RTX 3060 (1): 69/12288 MiB, driver `620.85.02`.
+- `127.0.0.1:8081`: no listener; `GET /v1/models` -> HTTP `000`; down. It was not restarted or supervised.
+- `127.0.0.1:8080`: `llama` pid `1845` listener; `GET /v1/models` -> HTTP `200`. It came up via the existing `strata-jarvis.service` auto-start; that unit is `activating (auto-restart)`/`Result: exit-code` (last `ExecStart` exited status 6). It was not manually restarted, launched, stopped, or supervised by this pass.
+
+No AI/model configs were edited; no inference service was manually restarted or
+supervised. `8081` remains down. The 8080 listener is up, but the Strata unit
+is still in an auto-restart cycle; treat that as a separate service-health
+issue, not as a pass for this media-host scope.
+
+Interactive TTY items still pending:
+- `sudo pdbedit -L` and an authenticated `smbclient` listing/write were not re-run in this pass (password/TTY prompt). The prior authenticated write denial (`NT_STATUS_ACCESS_DENIED`) and no-file result remain documented in the Samba section.
+- The `findmnt --verify` `/home` ordering error/warning is a separate system path issue; it was not fixed under this scope.
+
+Preservation: mounts, `.media-ok`, `smb` enabled/active, the two 445 binds, the LAN-only 445 firewall rule, and both GPU drivers are intact. No AI configs were edited and no inference service was manually restarted or supervised. `8081` is down; `8080` is up via Strata auto-start with the Strata unit in auto-restart.
