@@ -1,8 +1,10 @@
 # Nacho media host — Phase 1 rollout
 
-Status: 2026-12-25. Storage and firewall are applied and verified. Samba
-configuration, account, and ACLs are applied; the interactive Samba password
-has not been set, and `smb` is disabled/inactive. No reboot was run.
+Status: 2026-12-25. Storage and firewall are applied and verified. Samba is
+enabled/active and bound to `127.0.0.1:445` and `192.168.0.32:445`, with
+`RequiresMountsFor=/var/srv/media` honored. The Samba passdb does not contain
+`mediareader`; `smbclient` authentication returns `LOGON_FAILURE`, so the SMB
+listing and read-only write test are blocked. No reboot was run.
 
 ## Scope and constraints
 
@@ -84,40 +86,82 @@ library set remains:
 `smb.service` drop-in at `/etc/systemd/system/smb.service.d/requires-media.conf`
 contains `RequiresMountsFor=/var/srv/media`.
 
-## Samba (prepared, not enabled)
+## Samba (enabled; authentication blocked)
 
 - Backup: `/etc/samba/smb.conf.phase1.bak.20261225T082521`
+- Pre-bind config backup: `/etc/samba/smb.conf.phase1.bindbak.20261225T153520Z`
 - Account: `mediareader` uid 992 gid 995, system account, nologin shell.
 - ACLs on `/var/srv/media/media/{movies,tv,music}` only:
   `user:mediareader:r-x` and default `user:mediareader:r-x`.
 - `/etc/samba/smb.conf` installed from the validated draft; `testparm` clean.
-- Share `media` is read-only, `valid users = mediareader`, `force user/group =
-  mediareader`, `hosts allow = 127.0.0.1 192.168.0.0/24`, `map to guest = never`,
-  `server min protocol = SMB2`, `interfaces = lo enp7s0`.
-- `smb` is disabled/inactive; no 445 listener yet. `pdbedit -L` is empty until
-  the password is set.
+  The bind was tightened after the first check showed IPv6 listeners:
+  `interfaces = 127.0.0.1 192.168.0.32`, `bind interfaces only = yes`.
+- `smb` enabled/active; `RequiresMountsFor=/var/srv/media`; `Requires` includes
+  `var-srv-media.mount`; the mount unit is active/mounted.
+- `pdbedit -L` is empty (exit 0). `/var/lib/samba/private/passdb.tdb` mtime is
+  `2026-12-25 08:25:35`; there is no `mediareader` entry. `smbclient -L
+  127.0.0.1 -U mediareader` returns `NT_STATUS_LOGON_FAILURE`. The interactive
+  password did not persist.
+- Supplementary local filesystem write attempts as `mediareader`:
+  `touch /var/srv/media/.phase1-write-test` and
+  `touch /var/srv/media/media/movies/.phase1-write-test` both return
+  `Permission denied`; no stray files. This is not the SMB read-only test.
+- The SMB read-only write test against `//127.0.0.1/media` was not run because
+  authentication failed before a session was established.
 
-The interactive step is intentionally not performed here:
+### Activation / verification output
+
+```
+$ sudo systemctl enable --now smb
+Created symlink '/etc/systemd/system/multi-user.target.wants/smb.service' -> '/usr/lib/systemd/system/smb.service'.
+$ systemctl is-enabled smb; systemctl is-active smb
+enabled
+active
+$ systemctl show smb -p RequiresMountsFor -p Requires
+Requires=system.slice -.mount sysinit.target var.mount var-srv-media.mount
+RequiresMountsFor=/var/srv/media
+$ systemctl show var-srv-media.mount -p ActiveState -p SubState
+ActiveState=active
+SubState=mounted
+$ sudo pdbedit -L
+(empty; exit 0)
+$ smbclient -L 127.0.0.1 -U mediareader
+Password for [WORKGROUP\mediareader]:
+session setup failed: NT_STATUS_LOGON_FAILURE
+$ ss -tlnp | grep ':445'
+LISTEN 0 50 127.0.0.1:445 0.0.0.0:*
+LISTEN 0 50 192.168.0.32:445 0.0.0.0:*
+```
+
+The bind was changed from `lo enp7s0` to the two IPv4 addresses after the first
+check showed Samba also listening on IPv6 loopback/link-local addresses.
+`testparm` is clean and `smb` was restarted. The pre-bind config is backed up.
+
+### Next step
+
+Re-run the interactive password step and confirm its exit status/output:
 
 ```
 sudo smbpasswd -a mediareader
 ```
 
-After that, enable/start and verify:
+Do not send the password. Then the remaining SMB checks are:
 
 ```
-sudo systemctl enable --now smb
+sudo pdbedit -L
 smbclient -L 127.0.0.1 -U mediareader
 # write attempt to //127.0.0.1/media must fail
 ss -tlnp | grep ':445'
-sudo pdbedit -L
 ```
+
+This doc will be updated with those results, committed, and pushed. No reboot.
 
 ## Preservation checks
 
 - `http://127.0.0.1:8081/v1/models` returns HTTP 200; the two listed models are
   unloaded (NemoChonk-Nano-95B-A7B-Preview-MXFP4, Gemma 4 12B QAT).
 - Both GPUs are present: RTX 3060 Ti (0) and RTX 3060 (1), driver 620.85.02.
+- `/var/srv/{media,data,archive}` and `/var/srv/media/.media-ok` are intact.
 - The only failed systemd unit is `logrotate.service`; it is unrelated to this
   rollout and was not modified. Bazzite itself is running.
 - No reboot was run.
@@ -126,6 +170,7 @@ sudo pdbedit -L
 
 - `/etc/fstab.phase1.bak.20261225T082333` — pre-edit fstab.
 - `/etc/samba/smb.conf.phase1.bak.20261225T082521` — pre-install Samba config.
+- `/etc/samba/smb.conf.phase1.bindbak.20261225T153520Z` — pre-bind Samba config.
 - Firewall snapshots: `~/.hermes/cache/scratch/firewall-before-*` and
   `firewall-after-*`; nft capture: `nft-after-*`.
 
