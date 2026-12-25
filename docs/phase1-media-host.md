@@ -90,7 +90,7 @@ library set remains:
 `smb.service` drop-in at `/etc/systemd/system/smb.service.d/requires-media.conf`
 contains `RequiresMountsFor=/var/srv/media`.
 
-## Samba (enabled; authentication blocked)
+## Samba (enabled; account/listing pass; write test inconclusive)
 
 - Backup: `/etc/samba/smb.conf.phase1.bak.20261225T082521`
 - Pre-bind config backup: `/etc/samba/smb.conf.phase1.bindbak.20261225T153520Z`
@@ -102,20 +102,35 @@ contains `RequiresMountsFor=/var/srv/media`.
   `interfaces = 127.0.0.1 192.168.0.32`, `bind interfaces only = yes`.
 - `smb` enabled/active; `RequiresMountsFor=/var/srv/media`; `Requires` includes
   `var-srv-media.mount`; the mount unit is active/mounted.
-- `pdbedit -L` lists `mediareader:992:` (exit 0) — account pass.
-- `smbclient -L 127.0.0.1 -U mediareader` lists `media` and `IPC$` — listing pass.
-- `smbclient //127.0.0.1/media -U mediareader -c 'put ...'` returned
-  `NT_STATUS_BAD_NETWORK_NAME` on the first attempt and
-  `NT_STATUS_LOGON_FAILURE` on two later attempts. Neither is an access/write
-  denial; the read-only write test is inconclusive. A clean user-local re-run
-  with the same credentials and a full captured output is required. The agent
-  must not ask for/log the password.
+- `pdbedit -L` lists `mediareader:992:` (exit 0) — account pass; still true
+  after the password reset.
+- `smbclient -L 127.0.0.1 -U mediareader` lists `media` and `IPC$` — listing
+  pass after the reset.
+- Pre-reset write attempts (old password): `NT_STATUS_BAD_NETWORK_NAME` on the
+  first attempt and `NT_STATUS_LOGON_FAILURE` on two later attempts. Neither is
+  an access/write denial; historical only.
+- Password reset: `sudo smbpasswd mediareader` prompted for the new password
+  twice; no password was echoed or logged. `pdbedit -L` still shows
+  `mediareader:992:`.
+- Post-reset write attempt: `smbclient //127.0.0.1/media -U mediareader -c
+  'put ...'` returned `tree connect failed: NT_STATUS_BAD_NETWORK_NAME`. That
+  is a tree/share-name failure, not a write denial. The isolated command output
+  is still needed to separate the `put` from the `-L` probe.
+- `ls -la /var/srv/media/phase1-write-test.txt` and
+  `/var/srv/media/media/phase1-write-test.txt` both report no such file; no
+  stray SMB write.
+- Config recheck: `[media] path = /var/srv/media`, `read only = yes` (explicit;
+  read-only is also the default), `valid users = mediareader`,
+  `force user/group = mediareader`, `server min protocol = SMB2`,
+  `interfaces = 127.0.0.1 192.168.0.32`, listeners only on those two IPv4
+  addresses. The share definition is correct; the failure is at the tree stage.
 - Supplementary local filesystem write attempts as `mediareader`:
   `touch /var/srv/media/.phase1-write-test` and
   `touch /var/srv/media/media/movies/.phase1-write-test` both return
   `Permission denied`; no stray files. This is not the SMB read-only test.
-- The SMB write denial has **not** been confirmed; the attempts above returned
-  tree/auth errors, not `NT_STATUS_ACCESS_DENIED`/`Permission denied`.
+- The SMB write denial has **not** been confirmed; the post-reset attempt
+  returned a tree error, not `NT_STATUS_ACCESS_DENIED`/`Permission denied`.
+  The next step is the isolated `ls`/SMB3/LAN-IP matrix below.
 
 ### Activation / verification output
 
@@ -165,28 +180,74 @@ Password for [WORKGROUP\mediareader]:
 session setup failed: NT_STATUS_LOGON_FAILURE
 ```
 
-The first listing confirms `media`; the three write attempts returned tree/auth
-errors, not a write denial.
+The first listing confirms `media`; the pre-reset write attempts returned
+tree/auth errors, not a write denial.
+
+Post-reset / password-reset re-test:
+
+```
+$ sudo smbpasswd mediareader
+[sudo] password for nacho:
+New SMB password:
+Retype new SMB password:
+$ sudo pdbedit -L
+mediareader:992:
+$ smbclient -L 127.0.0.1 -U mediareader
+Password for [WORKGROUP\mediareader]:
+
+        Sharename       Type      Comment
+        ---------       ----      -------
+        media           Disk
+        IPC$            IPC       IPC Service (Nacho Media)
+SMB1 disabled -- no workgroup available
+$ smbclient //127.0.0.1/media -U mediareader -c 'put /tmp/phase1-smb-write-test.txt phase1-write-test.txt'
+Password for [WORKGROUP\mediareader]:
+tree connect failed: NT_STATUS_BAD_NETWORK_NAME
+$ ls -la /var/srv/media/phase1-write-test.txt
+ls: cannot access '/var/srv/media/phase1-write-test.txt': No such file or directory
+$ ls -la /var/srv/media/media/phase1-write-test.txt
+ls: cannot access '/var/srv/media/media/phase1-write-test.txt': No such file or directory
+```
+
+The listing pass is real; the write still returned a tree error. The `ls` is
+negative for both candidate share roots; no stray file. The isolated `ls` and
+SMB3/LAN-IP attempts below are needed.
 
 The bind was changed from `lo enp7s0` to the two IPv4 addresses after the first
 check showed Samba also listening on IPv6 loopback/link-local addresses.
 `testparm` is clean and `smb` was restarted. The pre-bind config is backed up.
 
-### Next step (user-local write-test re-run)
+### Next step (isolated write-test matrix)
 
-The authenticated listing is confirmed (`media`, `IPC$`). The three write attempts
-returned tree/auth errors, not a denial. Re-run the write command once in your
-own terminal, typing the password at the prompt (do not paste it here):
+The listing pass is confirmed; the write still returns a tree error. The
+transcript does not cleanly separate the `-L` probe from the `put`, so run
+these separately, typing the new password at each prompt (do not paste it):
 
+1. Share access / tree:
 ```
-smbclient //127.0.0.1/media -U mediareader -c 'put /tmp/phase1-smb-write-test.txt phase1-write-test.txt'
+smbclient //127.0.0.1/media -U mediareader -c 'ls'
 ```
+Expected: a directory listing. If this also returns `BAD_NETWORK_NAME`, the
+direct-share/UNC path is the issue, not the write policy.
 
-Expected: a write denial (`NT_STATUS_ACCESS_DENIED` / `Permission denied`) and
-no `phase1-write-test.txt`. If it still returns `BAD_NETWORK_NAME` or
-`LOGON_FAILURE`, paste the full command/output so the failure can be treated as
-an unresolved SMB tree/auth issue, not a denial. I will then update this doc,
-commit, and push. No reboot.
+2. SMB3 explicit:
+```
+smbclient //127.0.0.1/media -U mediareader -m SMB3 -c 'put /tmp/phase1-smb-write-test.txt phase1-write-test.txt'
+```
+Expected: an access denial and no file. If SMB3 works but the default does
+not, it is a protocol-negotiation issue; if it still returns
+`BAD_NETWORK_NAME`, the tree is the issue.
+
+3. LAN IP:
+```
+smbclient //192.168.0.32/media -U mediareader -c 'put /tmp/phase1-smb-write-test.txt phase1-write-test.txt'
+```
+Expected: the same as step 2. If the LAN IP works and loopback does not, the
+`127.0.0.1` UNC/loopback path is the issue.
+
+Paste all full outputs. Do not change the share from read-only to writable to
+“make the test pass”; the expected result is a denial. If a file appears, stop
+and clean it up; that would mean the read-only policy failed, not passed.
 
 ## Preservation checks
 
