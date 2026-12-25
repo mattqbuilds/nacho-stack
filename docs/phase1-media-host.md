@@ -13,10 +13,17 @@ untouched. After the reboot, a post-reboot pass at 2026-12-25T16:34:04-07:00
 (`uptime` 5 min) reported core OK but `8081` down (no listener/HTTP `000`); it
 was not restarted or supervised. `8080` was up via `llama` pid `1845`/HTTP `200`,
 with `strata-jarvis.service` in `activating (auto-restart)`/`Result: exit-code`;
-it was not manually restarted or supervised. `/tmp/verify-post-reboot.sh` was
-missing after reboot, recreated, and rerun (exit 0; `RESULT=OK_CORE` plus
+it was not manually restarted or supervised. Diagnosis showed 8080 is served by
+`llama-gemma.service` (pid `1845`), not by Strata; `strata runtime status` was
+`stopped`, and `strata-jarvis.service` was a stale/broken wrapper looping with
+`6/NOTCONFIGURED` after `launch-jarvis-primary: failed server_exited`. I added
+`50-restart-no.conf` (`Restart=no`), then stopped and disabled
+`strata-jarvis.service`; it is now `inactive (dead)`/`disabled`, and
+`llama-gemma.service` remains active on 8080/HTTP `200`. No model switch or
+8080 flap was performed. `/tmp/verify-post-reboot.sh` was missing after reboot,
+recreated, and rerun (exit 0; `RESULT=OK_CORE` plus
 `RESULT_NOTE=port_down_not_restarted_or_supervision_added`). See
-"Post-reboot verification" below.
+"Post-reboot verification" and "Strata unit diagnosis/stabilization" below.
 
 ## Scope and constraints
 
@@ -390,15 +397,44 @@ GPUs and AI endpoints:
 - RTX 3060 Ti (0): 2678/8192 MiB, driver `620.85.02`.
 - RTX 3060 (1): 69/12288 MiB, driver `620.85.02`.
 - `127.0.0.1:8081`: no listener; `GET /v1/models` -> HTTP `000`; down. It was not restarted or supervised.
-- `127.0.0.1:8080`: `llama` pid `1845` listener; `GET /v1/models` -> HTTP `200`. It came up via the existing `strata-jarvis.service` auto-start; that unit is `activating (auto-restart)`/`Result: exit-code` (last `ExecStart` exited status 6). It was not manually restarted, launched, stopped, or supervised by this pass.
+- `127.0.0.1:8080`: `llama` pid `1845` listener; `GET /v1/models` -> HTTP `200`. It is served by `llama-gemma.service` (active/running since 16:29:05), not by `strata-jarvis.service`; the Strata unit was a separate broken wrapper looping with `6/NOTCONFIGURED`. It was not manually restarted, launched, stopped, or supervised by this pass.
 
 No AI/model configs were edited; no inference service was manually restarted or
-supervised. `8081` remains down. The 8080 listener is up, but the Strata unit
-is still in an auto-restart cycle; treat that as a separate service-health
-issue, not as a pass for this media-host scope.
+supervised. `8081` remains down/unmanaged. After diagnosis,
+`strata-jarvis.service` was stopped/disabled with a `Restart=no` drop-in; it is
+`inactive (dead)`/`disabled`. `llama-gemma.service` remains active on 8080/HTTP
+`200`, and `llama-gemma-watch.timer` is active. The Strata unit is available
+only for a deliberate failover (stop `llama-gemma`, then start Strata); it was
+not made active or switched in.
 
 Interactive TTY items still pending:
 - `sudo pdbedit -L` and an authenticated `smbclient` listing/write were not re-run in this pass (password/TTY prompt). The prior authenticated write denial (`NT_STATUS_ACCESS_DENIED`) and no-file result remain documented in the Samba section.
 - The `findmnt --verify` `/home` ordering error/warning is a separate system path issue; it was not fixed under this scope.
 
-Preservation: mounts, `.media-ok`, `smb` enabled/active, the two 445 binds, the LAN-only 445 firewall rule, and both GPU drivers are intact. No AI configs were edited and no inference service was manually restarted or supervised. `8081` is down; `8080` is up via Strata auto-start with the Strata unit in auto-restart.
+Preservation: mounts, `.media-ok`, `smb` enabled/active, the two 445 binds, the LAN-only 445 firewall rule, and both GPU drivers are intact. No AI configs were edited and no inference service was manually restarted or supervised. `8081` is down/unmanaged; `8080` is up via `llama-gemma.service`, with `strata-jarvis.service` inactive/disabled and a `Restart=no` drop-in.
+
+## Strata unit diagnosis/stabilization — 2026-12-25T16:42-07:00
+
+Inspection:
+- `strata-jarvis.service` is `Type=oneshot`, `RemainAfterExit=yes`, `Restart=on-failure`, `RestartSec=30s`; `ExecStart=/var/home/nacho/.local/bin/strata runtime start --profile launch-jarvis-primary --wait 600`.
+- Journal: `strata[PID]: launch-jarvis-primary: failed server_exited`, then `Main process exited, code=exited, status=6/NOTCONFIGURED`; `systemctl show` reported `Result=exit-code`, `ExecMainStatus=6`.
+- `strata runtime status --profile launch-jarvis-primary --json` returned `{"state":"stopped"}`. No Strata server process was running; the engine log mtime was `2026-12-24T19:43` (stale), not the current loop.
+- `ss -tlnp` showed only `127.0.0.1:8080` owned by `llama` pid `1845`, cgroup `.../llama-gemma.service`; `llama-gemma.service` was active/running since 16:29:05. There was no second 8080 listener; PID `1845` is not orphaned from Strata — it belongs to `llama-gemma.service`.
+- 8080 returned HTTP `200`; `llama-gemma-watch.timer` was active and its watch service exited successfully.
+- 8081 had no listener and returned HTTP `000`.
+
+Conclusion: `strata-jarvis.service` is a stale/broken wrapper, not the 8080 listener. Running it while `llama-gemma.service` owns 8080 causes the `server_exited`/6 loop. The stable state is llama/gemma on 8080 with Strata stopped/disabled.
+
+Fix:
+- Added `/var/home/nacho/.config/systemd/user/strata-jarvis.service.d/50-restart-no.conf`:
+```
+[Service]
+Restart=no
+```
+- Ran `systemctl --user daemon-reload`, `systemctl --user stop strata-jarvis.service`, and `systemctl --user disable strata-jarvis.service`.
+- `strata-jarvis.service` is now `inactive (dead)`, `disabled`, `Restart=no`, `Result=success`; no auto-restart. `reset-failed` returned "Unit not loaded" after disable/stop; the unit is inactive/success and `systemctl --user --failed` shows only the unrelated `app-nvidia-settings-load@autostart.service` failure. `systemctl --failed` (system) remains empty.
+- `llama-gemma.service` remains active/running pid `1845`; 8080 returns HTTP `200`; `llama-gemma-watch.timer` is active.
+- Did not restart/switch Strata or llama; no 8080 flap; no AI/config edits.
+- If Strata is intended primary, use a deliberate failover: stop `llama-gemma`, then start Strata; that flips 8080 and should be tested separately. Current stable choice: llama/gemma with Strata disabled.
+
+8081 remains down/unmanaged; no unit was added because there is no recorded 8081 command/model.
