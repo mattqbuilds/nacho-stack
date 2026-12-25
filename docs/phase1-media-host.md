@@ -2,9 +2,11 @@
 
 Status: 2026-12-25. Storage and firewall are applied and verified. Samba is
 enabled/active and bound to `127.0.0.1:445` and `192.168.0.32:445`, with
-`RequiresMountsFor=/var/srv/media` honored. The Samba passdb does not contain
-`mediareader`; `smbclient` authentication returns `LOGON_FAILURE`, so the SMB
-listing and read-only write test are blocked. No reboot was run.
+`RequiresMountsFor=/var/srv/media` honored. `pdbedit -L` now lists
+`mediareader:992:` (pass). The SMB listing/read-only write test is blocked at
+the password prompt: the agent must not handle the password, so the
+authenticated commands must be run by the user locally. The bind/firewall/
+mount/8081/GPU checks pass. No reboot was run.
 
 ## Scope and constraints
 
@@ -98,16 +100,19 @@ contains `RequiresMountsFor=/var/srv/media`.
   `interfaces = 127.0.0.1 192.168.0.32`, `bind interfaces only = yes`.
 - `smb` enabled/active; `RequiresMountsFor=/var/srv/media`; `Requires` includes
   `var-srv-media.mount`; the mount unit is active/mounted.
-- `pdbedit -L` is empty (exit 0). `/var/lib/samba/private/passdb.tdb` mtime is
-  `2026-12-25 08:25:35`; there is no `mediareader` entry. `smbclient -L
-  127.0.0.1 -U mediareader` returns `NT_STATUS_LOGON_FAILURE`. The interactive
-  password did not persist.
+- `pdbedit -L` lists `mediareader:992:` (exit 0) — account pass.
+- `smbclient -L 127.0.0.1 -U mediareader -N` (no password supplied) returns
+  `NT_STATUS_LOGON_FAILURE`; that is expected without a credential. The agent
+  must not ask for/log the password, so the authenticated listing and write test
+  are pending the user's local `smbclient` run. The a7f5ac6 blocker note is
+  superseded for the account listing; the SMB auth step remains pending.
 - Supplementary local filesystem write attempts as `mediareader`:
   `touch /var/srv/media/.phase1-write-test` and
   `touch /var/srv/media/media/movies/.phase1-write-test` both return
   `Permission denied`; no stray files. This is not the SMB read-only test.
-- The SMB read-only write test against `//127.0.0.1/media` was not run because
-  authentication failed before a session was established.
+- The SMB read-only write test against `//127.0.0.1/media` has not been run
+  because the agent cannot authenticate without the password; it is pending the
+  user-local authenticated command below.
 
 ### Activation / verification output
 
@@ -124,9 +129,8 @@ $ systemctl show var-srv-media.mount -p ActiveState -p SubState
 ActiveState=active
 SubState=mounted
 $ sudo pdbedit -L
-(empty; exit 0)
-$ smbclient -L 127.0.0.1 -U mediareader
-Password for [WORKGROUP\mediareader]:
+mediareader:992:
+$ smbclient -L 127.0.0.1 -U mediareader -N
 session setup failed: NT_STATUS_LOGON_FAILURE
 $ ss -tlnp | grep ':445'
 LISTEN 0 50 127.0.0.1:445 0.0.0.0:*
@@ -137,24 +141,20 @@ The bind was changed from `lo enp7s0` to the two IPv4 addresses after the first
 check showed Samba also listening on IPv6 loopback/link-local addresses.
 `testparm` is clean and `smb` was restarted. The pre-bind config is backed up.
 
-### Next step
+### Next step (user-local authenticated check)
 
-Re-run the interactive password step and confirm its exit status/output:
-
-```
-sudo smbpasswd -a mediareader
-```
-
-Do not send the password. Then the remaining SMB checks are:
+Run these in your own terminal, typing the password at the prompt (do not paste
+it here):
 
 ```
-sudo pdbedit -L
 smbclient -L 127.0.0.1 -U mediareader
-# write attempt to //127.0.0.1/media must fail
-ss -tlnp | grep ':445'
+smbclient //127.0.0.1/media -U mediareader -c 'put /tmp/phase1-smb-write-test.txt phase1-write-test.txt'
 ```
 
-This doc will be updated with those results, committed, and pushed. No reboot.
+Expected: the first lists `media`; the second reports a write denial
+(`NT_STATUS_ACCESS_DENIED` / `Permission denied`) and leaves no
+`phase1-write-test.txt`. Paste the outputs (no password); I will update this doc,
+commit, and push. No reboot.
 
 ## Preservation checks
 
