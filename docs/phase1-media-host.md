@@ -354,9 +354,8 @@ GPUs and AI endpoints:
 - No reboot occurred, so `8081` did not drop across a reboot; it remained up. `8081` is not supervised by a systemd unit. `8080` was not launched, restarted, stopped, or otherwise touched; it remains down/no listener.
 - No AI/model configs were edited; no inference service was restarted or supervised.
 
-Interactive TTY items still pending:
-- `sudo pdbedit -L` and an authenticated `smbclient` listing/write were not re-run in this pass (password/TTY prompt). The prior authenticated write denial (`NT_STATUS_ACCESS_DENIED`) and no-file result remain documented in the Samba section.
-- The `findmnt --verify` `/home` ordering error/warning is a separate system path issue; it was not fixed under this scope.
+Interactive TTY items:
+- Authenticated `smbclient` listing/direct/SMB3/write were later re-run and passed (2026-12-26T01:35Z); `pdbedit -L` remains optional/TTY-only. The `findmnt --verify` `/home` ordering error/warning is a separate system path issue; it was not fixed under this scope.
 
 Preservation: mounts, `.media-ok`, `smb` enabled/active, the two 445 binds, the LAN-only 445 firewall rule, and both GPU drivers are intact. No AI configs were edited and no inference service was restarted.
 
@@ -407,9 +406,8 @@ supervised. `8081` remains down/unmanaged. After diagnosis,
 only for a deliberate failover (stop `llama-gemma`, then start Strata); it was
 not made active or switched in.
 
-Interactive TTY items still pending:
-- `sudo pdbedit -L` and an authenticated `smbclient` listing/write were not re-run in this pass (password/TTY prompt). The prior authenticated write denial (`NT_STATUS_ACCESS_DENIED`) and no-file result remain documented in the Samba section.
-- The `findmnt --verify` `/home` ordering error/warning is a separate system path issue; it was not fixed under this scope.
+Interactive TTY items:
+- Authenticated `smbclient` listing/direct/SMB3/write were later re-run and passed (2026-12-26T01:35Z); `pdbedit -L` remains optional/TTY-only. The `findmnt --verify` `/home` ordering error/warning is a separate system path issue; it was not fixed under this scope.
 
 Preservation: mounts, `.media-ok`, `smb` enabled/active, the two 445 binds, the LAN-only 445 firewall rule, and both GPU drivers are intact. No AI configs were edited and no inference service was manually restarted or supervised. `8081` is down/unmanaged; `8080` is up via `llama-gemma.service`, with `strata-jarvis.service` inactive/disabled and a `Restart=no` drop-in.
 
@@ -441,7 +439,7 @@ Restart=no
 
 ## Phase 1 final completion — 2026-12-25T18:25-07:00
 
-Status: storage, SELinux, Samba configuration/service, AI services, and firewall are verified. Authenticated SMB listing/direct-share/SMB3/write tests are **BLOCKED pending an interactive `mediareader` password prompt**; no password was reset, stored, or placed in logs/docs.
+Status: storage, SELinux, Samba configuration/service, AI services, and firewall are verified. Authenticated SMB listing/direct-share/SMB3/write tests **PASSED** on 2026-12-26T01:35Z; no blocked items remain. No password was reset, stored, or placed in logs/docs.
 
 ### Final acceptance results
 
@@ -456,12 +454,13 @@ Status: storage, SELinux, Samba configuration/service, AI services, and firewall
 | SELinux enforcement | PASS — Enforcing |
 | Media SELinux label | PASS — `samba_share_t:s0` on `/var/srv/media` and descendants |
 | Samba service | PASS — `smb.service` active/enabled, MainPID 2205 |
-| Samba authentication | BLOCKED — interactive password test pending; no reset |
-| Samba share listing | BLOCKED — authenticated listing pending |
-| Direct share connection | BLOCKED — authenticated tree connection pending |
-| Directory listing | BLOCKED — authenticated `ls` pending |
-| SMB3 connection | BLOCKED for authenticated listing; SMB3 negotiation reached the share, anonymous access denied |
-| Write attempt | BLOCKED for authenticated read-only test; config explicitly `read only = yes`; unauthorized no-credential write denied at auth |
+| Samba authentication | PASS — authenticated `smbclient -L` succeeded; shares `media` (Disk) and `IPC$`; SMB1 disabled |
+| Samba share listing | PASS — direct authenticated `ls` listed `.`, `..`, `.media-ok`, and `media`; 479597204 blocks of 1024, 455161448 available |
+| Direct share connection | PASS — authenticated tree connection/listing succeeded |
+| Directory listing | PASS — authenticated `ls` succeeded |
+| SMB3 connection | PASS — authenticated `-m SMB3 -c 'ls'` succeeded with the same listing |
+| LAN repeat | PASS — same listing via `192.168.0.32` |
+| Write attempt | PASS — `put` returned `NT_STATUS_ACCESS_DENIED opening remote file \media-write-test.txt`; `ls media-write-test.txt` returned `NT_STATUS_NO_SUCH_FILE`; no share-side file created |
 | Unauthorized access | PASS — anonymous/no-credential access got `NT_STATUS_ACCESS_DENIED` |
 | SMB listener scope | PASS for LAN+loopback only; strict 445-only exception — 139 is also bound on LAN/loopback, not public |
 | llama-gemma on 8080 | PASS — HTTP 200, pid 1845 |
@@ -501,32 +500,22 @@ Media structure exists: `/var/srv/media/media/{movies,music,tv}`; `/var/srv/medi
 - Persistent rule: `/etc/selinux/targeted/contexts/files/file_contexts.local:4:/var/srv/media(/.*)? system_u:object_r:samba_share_t:s0` — one rule, no duplicates.
 - `samba_export_all_rw` is off; `samba_enable_home_dirs` is off. No broad booleans were enabled.
 - `/etc/samba/smb.conf` explicitly contains `read only = yes` (lines 28 and 37), `valid users = mediareader`, `guest ok = no`, `force user/group = mediareader`, `server min protocol = SMB2_10`, `interfaces = 127.0.0.1 192.168.0.32`, `bind interfaces only = yes`, `hosts allow = 127.0.0.1 192.168.0.0/24`, `map to guest = never`, and `disable netbios = yes`.
-- `testparm -s` reports `Loaded services file OK`; the effective `[media]` view omits `read only` only because it is the Samba default, while the file explicitly sets it. The authenticated write test remains the definitive read-only check.
+- `testparm -s` reports `Loaded services file OK`; the effective `[media]` view omits `read only` only because it is the Samba default, while the file explicitly sets it. The authenticated write test passed: `put` returned `NT_STATUS_ACCESS_DENIED opening remote file \media-write-test.txt`, and `ls media-write-test.txt` returned `NT_STATUS_NO_SUCH_FILE` with no share-side file created.
 - `smb.service` is active/enabled; `smbd` PID 2205. The listeners are `127.0.0.1:445` and `192.168.0.32:445`; `139` is also bound on those same LAN/loopback addresses. There is no public WAN listener. The task's strict “445 only” target is therefore an exception, not a public-exposure failure.
-- Anonymous/no-credential access: `Anonymous login successful` followed by `tree connect failed: NT_STATUS_ACCESS_DENIED`. SMB3 negotiation reached the share with the same denial. The authenticated tests remain blocked.
+- Anonymous/no-credential access: `Anonymous login successful` followed by `tree connect failed: NT_STATUS_ACCESS_DENIED`. SMB3 negotiation reached the share with the same denial. Authenticated tests passed; see evidence below.
 - No recent SMB errors were found in the last two hours. No Samba restart was performed because the validated configuration was already correct.
 
-### Pending user action — authenticated SMB tests
+### Authenticated SMB test results — 2026-12-26T01:35Z
 
-Run locally; `smbclient` will prompt for the `mediareader` password. Do not put the password in arguments, logs, docs, or chat.
+Verified with interactive password prompts. No password was reset, stored, or placed in logs/docs.
 
-```bash
-smbclient -L 127.0.0.1 -U mediareader
-smbclient //127.0.0.1/media -U mediareader -c 'ls'
-smbclient //127.0.0.1/media -U mediareader -m SMB3 -c 'ls'
+- `smbclient -L 127.0.0.1 -U mediareader`: shares `media` (Disk) and `IPC$` (IPC Service); output ends `SMB1 disabled -- no workgroup available`.
+- `smbclient //127.0.0.1/media -U mediareader -c 'ls'`: listing shows `.`, `..`, `.media-ok`, `media`; 479597204 blocks of size 1024, 455161448 available.
+- `smbclient //127.0.0.1/media -U mediareader -m SMB3 -c 'ls'`: same successful listing.
+- Write test: `put /tmp/media-write-test.txt media-write-test.txt` returned `NT_STATUS_ACCESS_DENIED opening remote file \media-write-test.txt`; `ls media-write-test.txt` returned `NT_STATUS_NO_SUCH_FILE`; no share-side file was created.
+- LAN repeat: `smbclient //192.168.0.32/media -U mediareader -c 'ls'` returned the same listing.
 
-printf 'readonly-test\n' > /tmp/media-write-test.txt
-smbclient //127.0.0.1/media -U mediareader -c 'put /tmp/media-write-test.txt media-write-test.txt'
-# Expected: NT_STATUS_ACCESS_DENIED. Then confirm no share-side file:
-smbclient //127.0.0.1/media -U mediareader -c 'ls media-write-test.txt'
-
-# LAN repeat
-smbclient //192.168.0.32/media -U mediareader -c 'ls'
-
-rm -f /tmp/media-write-test.txt
-```
-
-If any of these fail, the exact error determines whether the share/label/config needs a follow-up. The Samba password was not reset.
+No pending authenticated SMB action remains. The Samba password was not reset.
 
 ### AI services
 
