@@ -438,3 +438,115 @@ Restart=no
 - If Strata is intended primary, use a deliberate failover: stop `llama-gemma`, then start Strata; that flips 8080 and should be tested separately. Current stable choice: llama/gemma with Strata disabled.
 
 8081 remains down/unmanaged; no unit was added because there is no recorded 8081 command/model.
+
+## Phase 1 final completion — 2026-12-25T18:25-07:00
+
+Status: storage, SELinux, Samba configuration/service, AI services, and firewall are verified. Authenticated SMB listing/direct-share/SMB3/write tests are **BLOCKED pending an interactive `mediareader` password prompt**; no password was reset, stored, or placed in logs/docs.
+
+### Final acceptance results
+
+| Requirement | Result |
+|---|---|
+| All three storage mounts | PASS |
+| Filesystem UUIDs / mount targets | PASS — UUIDs match `/etc/fstab`; current nodes are `/dev/sda1`, `/dev/sdb1`, `/dev/nvme0n1p1` |
+| `/etc/fstab` duplicates | PASS — no duplicate targets |
+| `findmnt --verify` | PASS with pre-existing exception — only `/home` wrong-order/non-canonical error/warning; no `/var/srv` errors; exit 1 remains |
+| Media directory structure | PASS — `/var/srv/media/media/{movies,music,tv}` |
+| Media sentinel | PASS — `/var/srv/media/.media-ok` exists (root:root 0644) |
+| SELinux enforcement | PASS — Enforcing |
+| Media SELinux label | PASS — `samba_share_t:s0` on `/var/srv/media` and descendants |
+| Samba service | PASS — `smb.service` active/enabled, MainPID 2205 |
+| Samba authentication | BLOCKED — interactive password test pending; no reset |
+| Samba share listing | BLOCKED — authenticated listing pending |
+| Direct share connection | BLOCKED — authenticated tree connection pending |
+| Directory listing | BLOCKED — authenticated `ls` pending |
+| SMB3 connection | BLOCKED for authenticated listing; SMB3 negotiation reached the share, anonymous access denied |
+| Write attempt | BLOCKED for authenticated read-only test; config explicitly `read only = yes`; unauthorized no-credential write denied at auth |
+| Unauthorized access | PASS — anonymous/no-credential access got `NT_STATUS_ACCESS_DENIED` |
+| SMB listener scope | PASS for LAN+loopback only; strict 445-only exception — 139 is also bound on LAN/loopback, not public |
+| llama-gemma on 8080 | PASS — HTTP 200, pid 1845 |
+| AI watchdog timer | PASS — `llama-gemma-watch.timer` active/enabled |
+| Strata | PASS — stopped/disabled, `Restart=no`, runtime stopped |
+| NVIDIA GPUs | PASS — both detected, driver `620.85.02` |
+| Public SMB exposure | PASS — no WAN interface; `wlp6s0` down; SMB 445/139 on LAN/loopback only |
+
+### Storage
+
+`/etc/fstab` uses UUIDs and has one entry per target:
+
+```
+UUID=97e8dae2-e403-46dd-99be-801ac62e5c1e /var/srv/archive ext4 defaults,noatime,nofail,x-systemd.device-timeout=10s 0 2
+UUID=d9c7f843-e554-4fce-aea3-3ac471c98b72 /var/srv/media ext4 defaults,noatime,nofail,x-systemd.device-timeout=10s 0 2
+UUID=35741e3c-e858-4504-a4ef-2ea35bea0c4d /var/srv/data ext4 defaults,noatime,nofail,x-systemd.device-timeout=10s 0 2
+```
+
+Actual mounts/options:
+
+| Mount | Source | UUID | Options |
+|---|---|---|---|
+| `/var/srv/media` | `/dev/sda1` | `d9c7f843-e554-4fce-aea3-3ac471c98b72` | `rw,noatime,seclabel` |
+| `/var/srv/data` | `/dev/sdb1` | `35741e3c-e858-4504-a4ef-2ea35bea0c4d` | `rw,noatime,seclabel` |
+| `/var/srv/archive` | `/dev/nvme0n1p1` | `97e8dae2-e403-46dd-99be-801ac62e5c1e` | `rw,noatime,seclabel` |
+
+The task text lists `/dev/sdc` and `/dev/nvme1n1`; those device-node names are stale. `lsblk` shows `/dev/sdb1` (`LINUX_DATA`) and `/dev/nvme0n1p1` (`LINUX_ARCHIVE`) with the fstab UUIDs. Do not remount by the old device nodes; the UUIDs are authoritative. `findmnt --verify` still reports only the pre-existing `/home` wrong-order/non-canonical error/warning; `/var/srv` has no new errors.
+
+Media structure exists: `/var/srv/media/media/{movies,music,tv}`; `/var/srv/media/.media-ok` exists. The media library being empty is intentional. No filesystem formatting or repartitioning was performed.
+
+### SELinux and Samba
+
+- SELinux is Enforcing.
+- `/var/srv/media`, `/var/srv/media/media`, and all three media subdirectories are `system_u:object_r:samba_share_t:s0`.
+- `matchpathcon -V` verifies all five paths.
+- `restorecon -n -v -R /var/srv/media` reports no changes.
+- Persistent rule: `/etc/selinux/targeted/contexts/files/file_contexts.local:4:/var/srv/media(/.*)? system_u:object_r:samba_share_t:s0` — one rule, no duplicates.
+- `samba_export_all_rw` is off; `samba_enable_home_dirs` is off. No broad booleans were enabled.
+- `/etc/samba/smb.conf` explicitly contains `read only = yes` (lines 28 and 37), `valid users = mediareader`, `guest ok = no`, `force user/group = mediareader`, `server min protocol = SMB2_10`, `interfaces = 127.0.0.1 192.168.0.32`, `bind interfaces only = yes`, `hosts allow = 127.0.0.1 192.168.0.0/24`, `map to guest = never`, and `disable netbios = yes`.
+- `testparm -s` reports `Loaded services file OK`; the effective `[media]` view omits `read only` only because it is the Samba default, while the file explicitly sets it. The authenticated write test remains the definitive read-only check.
+- `smb.service` is active/enabled; `smbd` PID 2205. The listeners are `127.0.0.1:445` and `192.168.0.32:445`; `139` is also bound on those same LAN/loopback addresses. There is no public WAN listener. The task's strict “445 only” target is therefore an exception, not a public-exposure failure.
+- Anonymous/no-credential access: `Anonymous login successful` followed by `tree connect failed: NT_STATUS_ACCESS_DENIED`. SMB3 negotiation reached the share with the same denial. The authenticated tests remain blocked.
+- No recent SMB errors were found in the last two hours. No Samba restart was performed because the validated configuration was already correct.
+
+### Pending user action — authenticated SMB tests
+
+Run locally; `smbclient` will prompt for the `mediareader` password. Do not put the password in arguments, logs, docs, or chat.
+
+```bash
+smbclient -L 127.0.0.1 -U mediareader
+smbclient //127.0.0.1/media -U mediareader -c 'ls'
+smbclient //127.0.0.1/media -U mediareader -m SMB3 -c 'ls'
+
+printf 'readonly-test\n' > /tmp/media-write-test.txt
+smbclient //127.0.0.1/media -U mediareader -c 'put /tmp/media-write-test.txt media-write-test.txt'
+# Expected: NT_STATUS_ACCESS_DENIED. Then confirm no share-side file:
+smbclient //127.0.0.1/media -U mediareader -c 'ls media-write-test.txt'
+
+# LAN repeat
+smbclient //192.168.0.32/media -U mediareader -c 'ls'
+
+rm -f /tmp/media-write-test.txt
+```
+
+If any of these fail, the exact error determines whether the share/label/config needs a follow-up. The Samba password was not reset.
+
+### AI services
+
+- `llama-gemma.service` active/enabled; owns `127.0.0.1:8080` (pid 1845); 8080 HTTP 200.
+- `llama-gemma-watch.timer` active/enabled; watch service successful.
+- `strata-jarvis.service` inactive/dead, disabled, `Restart=no`; Strata runtime `stopped`.
+- 8081 is down/unmanaged; no listener; no invented startup command/model.
+- GPUs: RTX 3060 Ti 2394/8192 MiB, RTX 3060 69/12288 MiB, both driver `620.85.02`.
+- No AI/model config changes, no inference restart, no Strata enable/failover.
+
+### Firewall/network
+
+- firewalld running; only rich rule is IPv4 `192.168.0.0/24` TCP 445 accept. No high-port rich rule exists.
+- Relevant listeners: 445/139 on LAN/loopback for Samba; 8080 loopback for llama; 8081 none; Hermes/pasta/kdeconnect/print/DNS listeners remain on their existing LAN/local bindings and were not changed.
+- Interfaces: `lo` and `enp7s0` LAN `192.168.0.32/24`; `wlp6s0` down; no public WAN interface.
+- No public SMB/AI exposure was found; existing LAN restrictions preserved.
+
+### Backups and git
+
+- `/var/home/nacho/.hermes/cache/scratch/smb.conf.20261225T182135`
+- `/var/home/nacho/.hermes/cache/scratch/file_contexts.local.20261225T182135`
+- Existing phase-1 backups: `/etc/fstab.phase1.bak.20261225T082333`, `/etc/samba/smb.conf.phase1.bak.20261225T082521`, `/etc/samba/smb.conf.phase1.bindbak.20261225T153520Z`.
+- Working tree clean on `fix/run6-7b-recovery`; final commit/push recorded in the completion report.
