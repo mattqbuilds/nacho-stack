@@ -151,3 +151,16 @@ Remote verification after the fast-forward/push:
 - The scheduled check you mentioned exists: `Repo main-commit check` (`/var/home/nacho/.hermes/scripts/check_repo_main.sh`, job `68b67b70e463`, schedule `every 120m` / every 2 hours). It reports branches with commits not on `origin/main`. It last ran at 09:00 before the commits were pushed, so it did not flag them; after the main fast-forward it should report clean. Future branch work will be caught by this check.
 - The record commit is metadata-only. If a future commit changes the records, update this file with the new milestone commit, push result, and remote verification.
 - If push were blocked by authentication, branch protection, or a remote conflict, the local commit would be preserved and the exact failure reported; no force-push or history rewrite would be used. That did not occur.
+
+## 9. Later update — Phase 3 optimization report (2026-12-27)
+
+This section is a later metadata record; sections 1–8 remain historically accurate for the 2026-12-26 publication. The original "Main branch ... d95b67a" line is superseded for current state by the entries below.
+
+- **Content milestone:** `1c694f1b675e0f4351754755350e8ecbaba4414d` (`docs: phase 3 optimization mission report with measured Strata/OpenJarvis analysis`), 1 file added, 569 insertions.
+- **Path:** `docs/jarvis/phase3/OPTIMIZATION_MISSION_REPORT.md`.
+- **Branch:** `docs/jarvis-phase3-optimization`; pushed to `origin/docs/jarvis-phase3-optimization`; `git ls-remote` and `git rev-parse` both `1c694f1b675e0f4351754755350e8ecbaba4414d`; `git rev-list --left-right --count origin/docs/jarvis-phase3-optimization...HEAD` → `0 0`.
+- **Main:** fast-forwarded from `e153485b7add3633b5ab427977c7957f9aca68f4` to `1c694f1b675e0f4351754755350e8ecbaba4414d`; pushed; `origin/main` and `HEAD` both `1c694f1b675e0f4351754755350e8ecbaba4414d`; `git rev-list --left-right --count origin/main...HEAD` → `0 0`; clean.
+- **Content:** current architecture assessment, measured :8082/:8081 data, bottleneck analysis, research sources, alternative comparison, target architecture, prioritized roadmap, exact benchmark configs, safe implementation/rollback, acceptance criteria, and verified/hypothesis/untested tables. It records that no production changes were made and that :8082/:8080/:445/:8742/DP-3/4 were untouched.
+- **Documentation corrections recorded:** Agent Zero is not installed (OpenJarvis 1.0.4 is the execution lane); live :8082 uses spec 3 / 128K / 13,056 MiB while the profile says spec 2 / 64K; Hermes compression is 0.75 / 93,750, not 0.50 / 55,705; the architecture doc's :8080 / 65,536 path is stale.
+- This section is the metadata commit. The content milestone remains `1c694f1b675e0f4351754755350e8ecbaba4414d`; after committing, `git log -1` gives this metadata commit hash. Verify with `git status` and `git rev-list --left-right --count origin/main...HEAD` → `0 0`.
+- No force-push, rebase, history rewrite, branch-protection bypass, or unrelated change was used. No production service was restarted or reconfigured.
