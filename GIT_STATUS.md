@@ -176,3 +176,17 @@ This section is a later metadata record; sections 1–9 remain historically accu
 - **Shadow :8083 not feasible on this host:** GPU1 is 11,140 / 12,288 MiB (790 MiB free); a second full 35B instance needs ~11 GiB, and GPU0 is an 8 GiB card. The first A/B needs an approved maintenance window with :8082 stopped, or a different host.
 - **This section is the metadata commit.** The content milestone remains `01594eb6b6dd2befb56ecbc1e6c4d5d5942b644d`; after committing, `git log -1` gives this metadata commit hash. Verify with `git status` and `git rev-list --left-right --count origin/main...HEAD` → `0 0`.
 - No force-push, rebase, history rewrite, branch-protection bypass, or unrelated change was used. No production service was restarted or reconfigured.
+
+## 11. Later update — Strata baseline verification harness published (2026-12-27)
+
+This section is a later metadata record; sections 1–10 remain historically accurate for their dates.
+
+- **Content milestone:** `9f95c3936d24878654d19adbd71d0c3654c44779` (`feat: add Strata baseline verification harness and MTP A/B rollback plan`), 2 files added, 668 insertions(+).
+- **Files published:** `scripts/strata_baseline_verify.py` and `docs/strata-mtp-ab-rollback.md`. Generated acceptance artifacts (`acceptance/strata-baseline-verify/`) were deliberately NOT committed.
+- **Validation:** `python3 -m py_compile scripts/strata_baseline_verify.py` OK. Dry-run default test passed: invoked without `--mode`, ran in `dry-run` (log parsing only, no network requests), exit 0, and all four audit sizes (2K/8K/16K/32K) matched the documented §1 baseline IN RANGE. Secret scan found no credentials, keys, or private runtime data in either file.
+- **Branch/push:** `main` fast-forwarded from `6811c3b2b01d5c7087c1118923ccf006108bbfd4` to `9f95c3936d24878654d19adbd71d0c3654c44779`; pushed to `origin/main`; `git ls-remote origin main` and `git rev-parse HEAD origin/main` both `9f95c3936d24878654d19adbd71d0c3654c44779`; `git rev-list --left-right --count origin/main...HEAD` → `0 0`.
+- **No production impact:** `:8082` was not stopped, restarted, or reconfigured; `:8081`/`:8080` were not started; no MTP/KV/PCIe/context/model changes; no Hermes configuration changes; no benchmark requests were sent.
+- **Smoke campaign command (NOT run — requires explicit user authorization):** `python3 ~/nacho-stack/scripts/strata_baseline_verify.py --mode smoke` (2 sequential requests against production `:8082`; full campaign is `--mode full`, 16 requests).
+- **Harness limitations:** log-based only (no Strata source/build recipe on this host, `BLOCKED_NO_SOURCE_OR_BUILD_RECIPE`); request↔log correlation is by prompt size ±8% within a 120 s window and flags ambiguous windows; no native engine instrumentation. Agent-level long-context qualification is a separate track — Hermes compression is Failing and long-context reliability is Unresolved; a green inference campaign does not check any box there.
+- **This section is the metadata commit.** The content milestone remains `9f95c3936d24878654d19adbd71d0c3654c44779`; after committing, `git log -1` gives this metadata commit hash. Verify with `git status` and `git rev-list --left-right --count origin/main...HEAD` → `0 0`.
+- No force-push, rebase, history rewrite, branch-protection bypass, or unrelated change was used. No production service was restarted or reconfigured.
