@@ -7,10 +7,11 @@ Last updated: 2026-12-26 (MST)
 - **Repository root:** `/var/home/nacho/nacho-stack`
 - **Discovery:** `git rev-parse --show-toplevel` returned `/var/home/nacho/nacho-stack`. `/var/srv/archive/ai` and `/var/srv/archive/ai/jarvis-project` are not Git repositories; the Jarvis working copy was therefore added to the existing protected repo rather than initialized.
 - **Remote:** `origin` → `https://github.com/mattqbuilds/nacho-stack.git` (sanitized URL; no credentials embedded).
-- **Branch:** `fix/run6-7b-recovery`
-- **Tracking:** `origin/fix/run6-7b-recovery` (local branch was up to date before this publication).
-- **Main branch:** `main` at `5cf4f4b` (`docs: confirm read-only SMB denial after SELinux label fix`).
-- **Branch rationale:** `fix/run6-7b-recovery` is the current active local branch, tracks its remote counterpart, and contains the latest Phase 1 media/SMB documentation. It was used for this incremental documentation publication; no new branch, repository, or remote was created.
+- **Working branch for this publication:** `fix/run6-7b-recovery`
+- **Tracking:** `origin/fix/run6-7b-recovery`
+- **Main branch (verified default):** `main` at `d95b67a99c9e93215e9e411a05e28240e2ad405f` (`docs: add GIT_STATUS publication record`)
+- **Main publication:** at the user’s request, `main` was fast-forwarded from `5cf4f4b` to `d95b67a` (`Updating 5cf4f4b..d95b67a`, `Fast-forward`). The main page now contains the Phase 1/2 records and the branch’s full history.
+- **Branch rationale:** `fix/run6-7b-recovery` is the branch used for the incremental documentation publication; it is now equivalent to `main` at `d95b67a` and remains available. Future work should use a short-lived branch off `main` (or `main` directly if no review), not rely on the old recovery branch. No new branch, repository, or remote was created for the publication.
 
 ## 2. Milestone commit
 
@@ -105,14 +106,48 @@ Remote verification after push:
 - `git rev-list --left-right --count origin/fix/run6-7b-recovery...HEAD` → `0 0`
 - `git status` → clean on `fix/run6-7b-recovery`.
 
+### Main publication (default branch)
+
+```
+git switch main
+git merge --ff-only fix/run6-7b-recovery
+git push origin main
+```
+
+Result:
+
+```
+Updating 5cf4f4b..d95b67a
+Fast-forward
+ GIT_STATUS.md                                      | 118 +++++++++++++++++++++++++
+ docs/jarvis/phase2/...                             | ...
+ docs/phase1-media-host.md                          | 258 ++++++++++++++++++++++++-
+ 24 files changed, 1,899 insertions(+), 13 deletions(-)
+To https://github.com/mattqbuilds/nacho-stack.git
+   5cf4f4b..d95b67a  main -> main
+PUSH_EXIT:0
+```
+
+Remote verification after the fast-forward/push:
+
+- `git ls-remote --heads origin main` → `d95b67a99c9e93215e9e411a05e28240e2ad405f  refs/heads/main`
+- `git rev-parse origin/main` → `d95b67a99c9e93215e9e411a05e28240e2ad405f`
+- local `main` → `d95b67a99c9e93215e9e411a05e28240e2ad405f`
+- `git status` → clean on `main`; `git rev-list --left-right --count origin/main...HEAD` → `0 0`
+- The fast-forward brought the branch’s full history, including `docs/phase1-media-host.md`; the main page now shows the Phase 1/2 records.
+
 ## 7. Latest verified state
 
-- Project-content milestone: `8f9b2fa` (22 files, 1,536 insertions), pushed and verified on `origin/fix/run6-7b-recovery`.
-- This `GIT_STATUS.md` is a follow-up record commit containing only this file. It does not change project content. The record commit hash is the current local/remote HEAD after this file is committed and pushed; verify with `git log -1` and `git status`. The milestone commit remains `8f9b2fa`.
+- Main (verified default): `d95b67a99c9e93215e9e411a05e28240e2ad405f` after fast-forward from `5cf4f4b`, pushed and verified on `origin/main`; clean, 0/0.
+- Project-content milestone: `8f9b2fa` (22 files, 1,536 insertions); the fast-forwarded main content is `d95b67a` (24 files, 1,899 insertions, 13 deletions, including `docs/phase1-media-host.md`).
+- This `GIT_STATUS.md` update is a follow-up metadata commit on `main`; it does not change project content. The record commit hash is the current HEAD after this update; verify with `git log -1` and `git status`. The content milestone remains `d95b67a`.
+- The branch `fix/run6-7b-recovery` is also at `d95b67a` and preserved; future work should branch off `main`.
 - The branch should remain clean with 0/0 ahead/behind after the record push. No force-push, rebase, history rewrite, branch-protection bypass, or unrelated change was used.
 
 ## 8. Limitations / notes
 
 - The existing `docs/jarvis/PROJECT.md`, `TASK_STATE.md`, `VERIFICATION.md`, and `KNOWN_LIMITATIONS.md` remain the older 65K/8080/Piper Phase 1 record. This `phase2/` folder is the current 8082/Agent Zero/Samba record and is explicitly documented as superseding them for current-state verification; historical files were preserved rather than overwritten.
+- `main` was deliberately fast-forwarded to `d95b67a` so the default page shows the work; `fix/run6-7b-recovery` is preserved at the same commit.
+- The scheduled check you mentioned exists: `Repo main-commit check` (`/var/home/nacho/.hermes/scripts/check_repo_main.sh`, daily 09:00). It reports branches with commits not on `origin/main`. It last ran at 09:00 before the commits were pushed, so it did not flag them; after the main fast-forward it should report clean. Future branch work will be caught by this check.
 - The record commit is metadata-only. If a future commit changes the records, update this file with the new milestone commit, push result, and remote verification.
 - If push were blocked by authentication, branch protection, or a remote conflict, the local commit would be preserved and the exact failure reported; no force-push or history rewrite would be used. That did not occur.
