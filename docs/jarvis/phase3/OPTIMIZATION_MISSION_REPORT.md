@@ -45,7 +45,7 @@ Live verification (2026-12-27):
 
 | Endpoint | Engine | Model / quant | Context | Slots | VRAM | CPU / notes | Status |
 |---|---|---|---|---:|---:|---|---|
-| :8082 | Strata 0.1.89 (sm_86) | `qwen4-35b-a3b-compact` + PLE + MTP | 131,072 | 1 (serve) | 11,140 / 12,288 MiB, 790 free | 5 pool workers on CPUs 1–5, host on 0, aux 6 off; AVX2; PCIe 26.3 GB/s → `pcie_frac 0.55` | serving |
+| :8082 | Strata 0.1.89 (sm_86) | `qwen4-35b-a3b-compact` + PLE + MTP | 131,072 | 1 (serve) | 11,140 / 12,288 MiB, 790 free | 5 pool workers on CPUs 1–5, host on 0, aux 6 off; AVX2; PCIe 26.3 GB/s → `pcie_frac 0.00` (live; Strata default 0.55) | serving |
 | :8081 | llama.cpp / OpenJarvis 1.0.4 | `Qwen4-35B-A3B-UD-IQ4_XS` (2 shards, 32 GB, 4.25 bpw) | 65,536 | 2 (`--parallel 2`) | 4,674 MiB compute on GPU 0 (7,136/8,192 total, 726 free) | `-cmoe`, `-ot .ple_.*=CPU`, `--moe-cache-fit`, `-fa on`, KV q8_0, MTP n-max 2, `--cache-reuse 256`, `--threads 10` | serving |
 | :8080 | — | — | — | — | — | — | no listener |
 | :8742 | Hermes | — | — | — | — | — | listening (not touched) |
@@ -66,7 +66,7 @@ From the live process command line and engine log:
 - Expert cache: **6,293 slots / 6.97 GiB VRAM**, profile 10,240 ranked pairs, 256-pair fill-ahead, 1,573-slot floor; pre-filled in 3.5 s; hit path 6,293 resident experts decided on device. Logs show 93–97% hit over the session.
 - Elastic K/V: 16,384 of 131,072 cells in VRAM (0.21 of 1.42 GiB); the expert-cache floor gives K/V room below slot 5,012 as context grows.
 - CPU pool: 5 workers on logical CPUs 1–5, host thread on 0 (draining too), aux CPU 6 off at start (a request can turn it on). 18 tasks/phase, 6 participating threads. AVX2+FMA+F16C.
-- PCIe probe: 26.3 GB/s host→device, `pcie_frac 0.55` (default). ADAPT_FETCH is on because this card has ≤16 GiB.
+- PCIe probe: 26.3 GB/s host→device; live `pcie_frac 0.00` (Strata default 0.55). ADAPT_FETCH is on because this card has ≤16 GiB.
 
 This is a mature, deliberately tuned setup: GPU dense + GPU expert cache + CPU expert pool for misses + long-context KV growth + native MTP. It is not a default llama.cpp config.
 
@@ -303,7 +303,7 @@ The live `free` shows ~37 GiB used, ~40 GiB buff/cache, ~24 GiB available with :
 
 ### Phase 1 — Strata A/B (shadow port or approved maintenance window)
 
-Matrix (one factor at a time, baseline = live spec 3 / 5 workers / pcie 0.55 / prefill 4096 / int8 KV / 128K):
+Matrix (one factor at a time, baseline = live spec 3 / 5 workers / pcie 0.00 / prefill 4096 / int8 KV / 128K):
 
 | Factor | Values | Why |
 |---|---|---|
@@ -500,7 +500,7 @@ Use the existing :8081 script for the 2-slot/concurrency case; add a Strata-spec
 
 ### Verified on this host / from live config or logs
 
-- :8082 Strata 0.1.89, sm_86, 128K, int8 KV, prefill 4096, expert-cache auto, 6,293 slots / 6.97 GiB, profile 10,240 pairs, 5 pool workers + host, aux 6 off, PCIe 26.3 GB/s / `pcie_frac 0.55`, MTP spec 3 / long-ctx 3,072 / lookup 12, 13,056 MiB conversation cache.
+- :8082 Strata 0.1.89, sm_86, 128K, int8 KV, prefill 4096, expert-cache auto, 6,293 slots / 6.97 GiB, profile 10,240 pairs, 5 pool workers + host, aux 6 off, PCIe 26.3 GB/s / `pcie_frac 0.00` (live; default 0.55), MTP spec 3 / long-ctx 3,072 / lookup 12, 13,056 MiB conversation cache.
 - :8082 log: 489 requests; decode min 23.9 / median 74.0 / mean 74.66 / max 135.4; prefill min 9.0 (cold/error) / median 1,616.2 / mean 1,417.2 / max 2,483.5.
 - :8081 bench: 2 slots, 2 × 20,017 prompt, 256 output; prefill 417.9 / 415.6; decode 2.76 / 4.24; TTFT 47.90 / 48.22 s; draft 234/137 and 227/141; wall 142.037 s; aggregate decode ~3.6 tok/s.
 - :8081 flags: `-ngl 99 -cmoe -ot .ple_.*=CPU --moe-cache-fit --parallel 2 --kv-unified -fa on -ctk q8_0 -ctv q8_0 --spec-type draft-mtp --spec-draft-n-max 2 --cache-reuse 256 --threads 10`.
