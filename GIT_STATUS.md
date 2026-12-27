@@ -1,0 +1,118 @@
+# GIT_STATUS.md — Nacho Jarvis publication record
+
+Last updated: 2026-12-26 (MST)
+
+## 1. Repository and target
+
+- **Repository root:** `/var/home/nacho/nacho-stack`
+- **Discovery:** `git rev-parse --show-toplevel` returned `/var/home/nacho/nacho-stack`. `/var/srv/archive/ai` and `/var/srv/archive/ai/jarvis-project` are not Git repositories; the Jarvis working copy was therefore added to the existing protected repo rather than initialized.
+- **Remote:** `origin` → `https://github.com/mattqbuilds/nacho-stack.git` (sanitized URL; no credentials embedded).
+- **Branch:** `fix/run6-7b-recovery`
+- **Tracking:** `origin/fix/run6-7b-recovery` (local branch was up to date before this publication).
+- **Main branch:** `main` at `5cf4f4b` (`docs: confirm read-only SMB denial after SELinux label fix`).
+- **Branch rationale:** `fix/run6-7b-recovery` is the current active local branch, tracks its remote counterpart, and contains the latest Phase 1 media/SMB documentation. It was used for this incremental documentation publication; no new branch, repository, or remote was created.
+
+## 2. Milestone commit
+
+- **Commit:** `8f9b2fab305188e19c2eac5701132fd65fef9e0e`
+- **Short:** `8f9b2fa`
+- **Subject:** `docs: add verified Phase 1/2 Jarvis records and sanitized evidence`
+- **Author:** Nacho (mattqbuilds) `<250908238+mattqbuilds@users.noreply.github.com>`
+- **Date:** `2026-12-26T19:43:51-07:00`
+- **Files:** 22 added, 0 modified, 0 deleted; 1,536 insertions.
+- **Contents:** current Phase 1/2 project documentation, a README mapping/supersession note, and sanitized Phase 2 text evidence.
+
+Commit message body:
+
+```
+Mirror the current /var/srv/archive/ai/jarvis-project into docs/jarvis/phase2 with the six-phase acceptance results, security audit, rollback and state. Include sanitized Phase 2 text evidence; exclude WAVs, raw old logs, secrets, models and runtime state.
+```
+
+## 3. Files included
+
+Project documentation:
+
+- `docs/jarvis/phase2/MISSION.md`
+- `docs/jarvis/phase2/RESEARCH.md`
+- `docs/jarvis/phase2/INSTALLATION.md`
+- `docs/jarvis/phase2/ARCHITECTURE.md`
+- `docs/jarvis/phase2/CONFIGURATION.md`
+- `docs/jarvis/phase2/SECURITY.md`
+- `docs/jarvis/phase2/ACCEPTANCE.md`
+- `docs/jarvis/phase2/ROLLBACK.md`
+- `docs/jarvis/phase2/STATE.json`
+- `docs/jarvis/phase2/README.md`
+
+Sanitized evidence:
+
+- `docs/jarvis/phase2/evidence/A-hermes-response.txt`
+- `docs/jarvis/phase2/evidence/A-live-voice-summary.txt`
+- `docs/jarvis/phase2/evidence/A-transcript.txt`
+- `docs/jarvis/phase2/evidence/B-delegation-hello.txt`
+- `docs/jarvis/phase2/evidence/B-hermes-delegation.txt`
+- `docs/jarvis/phase2/evidence/C-computer-use.txt`
+- `docs/jarvis/phase2/evidence/computer-use-test.txt`
+- `docs/jarvis/phase2/evidence/D-memory-retrieve.txt`
+- `docs/jarvis/phase2/evidence/D-memory-retrieve2.txt`
+- `docs/jarvis/phase2/evidence/E-multistep-notes.txt`
+- `docs/jarvis/phase2/evidence/E-multistep.txt`
+- `docs/jarvis/phase2/evidence/F-security-after.txt`
+
+## 4. Files intentionally excluded and why
+
+- `evidence/phase2/A-input-tts.wav`, `A-response-tts.wav`, `A-live-input-monitor.wav`, `A-live-monitor-input.wav`: runtime audio assets; `.gitignore` excludes `*.wav`; transcripts, summaries, hashes and logs are retained instead.
+- `evidence/test-d.txt`, `test-e.txt`, `test-f.jsonl`, `test-g.txt`: raw/older logs; not sanitized/current; the repo already has `acceptance/acceptance-final-audit.jsonl` and `acceptance-rerun-7b.json`. Not staged.
+- `evidence/voice-test.wav`: runtime audio; excluded by `.gitignore`.
+- Root `evidence/computer-use-test.txt`: duplicate of `evidence/phase2/computer-use-test.txt`; included once.
+- `.env`, `*.key`, `*.pem`, memory/conversation databases, model weights (`*.gguf`, `*.safetensors`, `*.bin`, etc.), caches, backups/archives, private keys, tokens, and raw evidence containing secrets: none present in the curated set; policy and `.gitignore` exclude them.
+- Existing repo `node_modules/`, `dist/`, `__pycache__/`, `.pytest_cache/`, `PLAN_JARVIS_STRATA.md`, and `install.sh`: untracked/ignored/unrelated/pre-existing; not staged.
+- The old archive WAVs/raw logs remain local and are not published.
+
+## 5. Validation and checks
+
+- `git rev-parse --show-toplevel` → `/var/home/nacho/nacho-stack`.
+- `git status` before the commit was clean except for the intended `docs/jarvis/phase2` additions; no unrelated changes were staged.
+- `git diff --cached --stat`: 22 files, 1,536 insertions, 0 deletions/modifications.
+- `python3 -m json.tool docs/jarvis/phase2/STATE.json` → `STATE_JSON_OK`.
+- `git diff --cached --check` → clean after normalizing CRLF/trailing whitespace in two evidence copies (`D-memory-retrieve.txt`, `F-security-after.txt`); content semantics preserved.
+- Secret scan on the index for high-confidence credential patterns (`ghp_`, `github_pat_`, `AKIA`, private keys, Bearer tokens, API-key/password assignments) → no matches. Docs use `[REDACTED]`/placeholder language; no credentials are embedded.
+- File-by-file `cmp` against the archive: all 9 root docs and 9 evidence files matched; the two normalized evidence files differ only in CRLF/trailing whitespace, as intended.
+- No WAVs, raw old logs, secrets, model weights, or runtime state were staged.
+- `.gitignore` was not modified; its existing rules were preserved.
+
+## 6. Push and remote verification
+
+Push command:
+
+```
+git push origin fix/run6-7b-recovery
+```
+
+Result:
+
+```
+To https://github.com/mattqbuilds/nacho-stack.git
+   c4d9535..8f9b2fa  fix/run6-7b-recovery -> fix/run6-7b-recovery
+PUSH_EXIT:0
+```
+
+Remote verification after push:
+
+- `git ls-remote --heads origin fix/run6-7b-recovery` → `8f9b2fab305188e19c2eac5701132fd65fef9e0e  refs/heads/fix/run6-7b-recovery`
+- `git fetch origin fix/run6-7b-recovery` succeeded.
+- `git rev-parse origin/fix/run6-7b-recovery` → `8f9b2fab305188e19c2eac5701132fd65fef9e0e`
+- `git rev-parse HEAD` → `8f9b2fab305188e19c2eac5701132fd65fef9e0e`
+- `git rev-list --left-right --count origin/fix/run6-7b-recovery...HEAD` → `0 0`
+- `git status` → clean on `fix/run6-7b-recovery`.
+
+## 7. Latest verified state
+
+- Project-content milestone: `8f9b2fa` (22 files, 1,536 insertions), pushed and verified on `origin/fix/run6-7b-recovery`.
+- This `GIT_STATUS.md` is a follow-up record commit containing only this file. It does not change project content. The record commit hash is the current local/remote HEAD after this file is committed and pushed; verify with `git log -1` and `git status`. The milestone commit remains `8f9b2fa`.
+- The branch should remain clean with 0/0 ahead/behind after the record push. No force-push, rebase, history rewrite, branch-protection bypass, or unrelated change was used.
+
+## 8. Limitations / notes
+
+- The existing `docs/jarvis/PROJECT.md`, `TASK_STATE.md`, `VERIFICATION.md`, and `KNOWN_LIMITATIONS.md` remain the older 65K/8080/Piper Phase 1 record. This `phase2/` folder is the current 8082/Agent Zero/Samba record and is explicitly documented as superseding them for current-state verification; historical files were preserved rather than overwritten.
+- The record commit is metadata-only. If a future commit changes the records, update this file with the new milestone commit, push result, and remote verification.
+- If push were blocked by authentication, branch protection, or a remote conflict, the local commit would be preserved and the exact failure reported; no force-push or history rewrite would be used. That did not occur.
