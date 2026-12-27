@@ -1,0 +1,40 @@
+                                                 Tokens 28.3k/131.1k ■■······   ○ No project   http://127.0.0.1:5080 •
+┌ 1 Delegation file c... [×] ┐┌ 2 Kate computer use [×] ┐┌ + ┐__________________________________________________________
+│                                                                                                                     │
+│                                                                                                                     │
+│  Action                Detail                                                                                       │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────────                 │
+│  Window focused        atspi-pid:126893:path:6.0 — title phase2-computer-use.txt — Kate, pid 126893                 │
+│  Text typed            phase2 computer use 789 (23 characters) — confirmed by tool                                  │
+│  Ctrl+S sent           Delivered to same verified window_id                                                         │
+│  Save dialog           None appeared — consistent with clean write                                                  │
+│  Kate launched/closed  No — window was already open                                                                 │
+│                                                                                                                     │
+│                                                                                                                     │
+│ Observed State                                                                                                      │
+│                                                                                                                     │
+│ File path (from Kate breadcrumb): /var/srv/archive/ai/a0-host/phase2-computer-use.txt                               │
+│                                                                                                                     │
+│ Content visible on screen (from Kate editor after type + save):                                                     │
+│                                                                                                                     │
+│                                                                                                                     │
+│  phase2 computer use 789                                                                                            │
+│                                                                                                                     │
+│                                                                                                                     │
+│ Caveats                                                                                                             │
+│                                                                                                                     │
+│  • On-disk verification was excluded by the task constraints (no file read/write tools, no code execution). The     │
+│    above reflects what was visible on screen after the actions, not a confirmed byte-level read of the file.        │
+│  • Kate's title bar shows no unsaved indicator (* or similar), which is consistent with the save completing         │
+│    successfully.                                                                                                    │
+╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯▇
+
+Remote execution disabled for this CLI session.
+
+Computer use disabled for this CLI session (Allow).
+
+   other/qwen4-35b-a3b-compact                                                       Default                         ▼
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Type a message... (/help for commands)                                                                               │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ F6 Chats  F7 Nudge  F3 Read-only  F4 Code-exec OFF  F8 Pause                                              ▏^P Commands

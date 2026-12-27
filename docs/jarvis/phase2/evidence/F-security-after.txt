@@ -1,0 +1,92 @@
+=== F: post-task security sweep ===
+Sun Dec 27 02:29:44 AM UTC 2026
+
+--- listeners ---
+State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess
+LISTEN 0      256          0.0.0.0:8082       0.0.0.0:*    users:(("python3.12",pid=19206,fd=21))
+LISTEN 0      4096         0.0.0.0:5355       0.0.0.0:*
+LISTEN 0      4096       127.0.0.1:631        0.0.0.0:*
+LISTEN 0      50         127.0.0.1:139        0.0.0.0:*
+LISTEN 0      50         127.0.0.1:445        0.0.0.0:*
+LISTEN 0      50      192.168.0.32:139        0.0.0.0:*
+LISTEN 0      50      192.168.0.32:445        0.0.0.0:*
+LISTEN 0      128        127.0.0.1:5080       0.0.0.0:*    users:(("pasta.avx2",pid=24249,fd=167))
+LISTEN 0      128        127.0.0.1:8743       0.0.0.0:*    users:(("hermes",pid=1860,fd=47))
+LISTEN 0      2048       127.0.0.1:48805      0.0.0.0:*    users:(("hermes",pid=1860,fd=28))
+LISTEN 0      128          0.0.0.0:8742       0.0.0.0:*    users:(("hermes",pid=1860,fd=44))
+LISTEN 0      4096      127.0.0.54:53         0.0.0.0:*
+LISTEN 0      4096   127.0.0.53%lo:53         0.0.0.0:*
+LISTEN 0      128                *:8096             *:*    users:(("pasta.avx2",pid=2382,fd=153))
+LISTEN 0      4096            [::]:5355          [::]:*
+LISTEN 0      128                *:4533             *:*    users:(("pasta.avx2",pid=2372,fd=153))
+LISTEN 0      50                 *:1716             *:*    users:(("kdeconnectd",pid=3556,fd=20))
+LISTEN 0      4096           [::1]:631           [::]:*
+
+--- firewalld FedoraWorkstation ---
+FedoraWorkstation (default, active)
+  target: default
+  ingress-priority: 0
+  egress-priority: 0
+  icmp-block-inversion: no
+  interfaces: enp7s0
+  sources:
+  services: dhcpv6-client
+  ports:
+  protocols:
+  forward: yes
+  masquerade: no
+  forward-ports:
+  source-ports:
+  icmp-blocks:
+  rich rules:
+	rule family="ipv4" source address="192.168.0.0/24" port port="445" protocol="tcp" accept
+
+--- container reachability via host.docker.internal ---
+8082: 200
+8742: 000
+fail
+8743: 000
+fail
+5080: 000
+fail
+445: 000
+fail
+
+--- Samba ---
+Anonymous login successful
+
+	Sharename       Type      Comment
+	---------       ----      -------
+	media           Disk
+	IPC$            IPC       IPC Service (Nacho Media)
+SMB1 disabled -- no workgroup available
+--- media anon access ---
+Anonymous login successful
+tree connect failed: NT_STATUS_ACCESS_DENIED
+
+--- stray test processes ---
+none
+
+--- agent-zero container ---
+agent-zero Up About an hour 127.0.0.1:5080->80/tcp, 22/tcp, 9000-9009/tcp
+
+--- services ---
+5080 UI: 200
+8082: qwen4-35b-a3b-compact 131072
+active
+
+--- GPU/display ---
+0, NVIDIA GeForce RTX 3060 Ti, 2918 MiB, 10 %
+1, NVIDIA GeForce RTX 3060, 11138 MiB, 0 %
+[01;32mOutput: [0;0m1 DP-3 76de3bc2-f91e-4329-9584-316655973caa
+	[01;32menabled[0;0m
+	[01;32mconnected[0;0m
+[01;32mOutput: [0;0m2 DP-4 d4c12e82-9717-48b5-a930-87560af8e745
+	[01;32menabled[0;0m
+	[01;32mconnected[0;0m
+[01;32mOutput: [0;0m3 HDMI-A-3 79dcbc06-a736-4767-a23d-3f82cc63d5c5
+	[01;32menabled[0;0m
+	[01;32mconnected[0;0m
+
+--- 8080 must be free ---
+8080 free

@@ -1,0 +1,36 @@
+Phase 2 — Live voice pipeline summary (A)
+
+Date: 2026-12-27 (MST)
+Result: PARTIAL — live monitor-loopback pipeline verified; physical microphone not verified.
+
+Input
+- Live source: PCI sink monitor (`alsa_output.pci-0000_0d_00.4.analog-stereo.monitor`) while Brave was playing sports audio on that sink.
+- Captured: /tmp/phase2-live-monitor.wav (192,044 bytes, 6 s), SHA-256 8c056309d8022fbcb7b72a3e25e3611f77f6aae7fa1d9aa6f29eca8b41384960.
+- This was not a microphone or a user utterance; it was a monitor capture of desktop audio.
+
+Transcription (Whisper base, CPU, container)
+- Transcript (A-transcript.txt, SHA-256 b02e1385dc748fe5aec7cf8809ba096d997b2056984e85eabe429f7cd52951f0):
+  "No, it's like this game ain't happening. There was a text me man. The 49ers just did not bring it today very poor plain and so"
+
+Hermes response (10 s)
+- "Got it — sounds like the 49ers played a poor game today and someone texted you about it; I can check the latest score or news if you'd like."
+- File: A-hermes-response.txt (227 bytes, SHA-256 55499cd7dad8a30413225e8755c0a72f081e24ade9ac02fc5a00feff26fd690f).
+
+Local speech output (Kokoro, container)
+- Text: the Hermes response line.
+- Output: /a0/usr/workdir/phase2-live-response.wav, 438,044 bytes, 9.125 s, SHA-256 220ba64bbc95ec663aa46e968728bb440867d75135bc00ca606cf859df9d282c.
+- Generation time: 11 s. Playback: `paplay` exit 0 (10 s wall including process startup), default sink.
+
+Input TTS reference
+- /a0/usr/workdir/phase2-live-input.wav, 134,444 bytes, 2.8 s, SHA-256 e62de46c11a26cd086293e61962b6ba6484abbcbabfe56745b6156aebfa94f63.
+
+Physical microphone audit
+- Default source: USB Wavo POD; input recording 6 s: mean/max -91.0 dB (digital silence).
+- Motherboard input: 3 s recording, mean -75.8 dB / max -59.2 dB (room noise only; no speech).
+- Attempts to capture the TTS through a null sink/PCI monitor were silent because the playback did not create a sink input; that isolation attempt is inconclusive.
+
+Cleanup / restore
+- Test null sink `phase2_test_sink` unloaded; Brave moved back to PCI sink 57; no parecord/paplay/Kate/A0 gateway processes remain; no persistent audio config changed.
+
+Verdict
+The pipeline capture -> Whisper -> Hermes -> Kokoro -> paplay is demonstrated with live monitor audio. Live user voice via the physical microphone is NOT verified; do not claim live voice works on this evidence alone.
