@@ -1,6 +1,6 @@
 # GIT_STATUS.md — Nacho Jarvis publication record
 
-Last updated: 2026-12-26 (MST)
+Last updated: 2026-12-28 (MST)
 
 ## 1. Repository and target
 
@@ -227,4 +227,17 @@ This section is a later metadata record; sections 1–13 remain historically acc
 - **Validation:** secret scan clean (scan_exit=1, no matches); Markdown only; all host commands read-only; acceptance/strata-baseline-verify/ remains deliberately untracked.
 - **Branch/push:** committed on main; pushed; verify with git rev-list --left-right --count origin/main...HEAD -> 0 0 and git ls-remote origin main matching HEAD.
 - No force-push, rebase, history rewrite, or production service change. No Hermes config edit, no profile created, no skill installed.
+
+## 15. Later update — Q4_K_XL :8082 16K acceptance reconciliation (2026-12-28)
+
+- Authorization: mission *** tooling; read-only audit plus derived 16K reconciliation. No production runtime change.
+- Content milestone: `cc96e29703a9dfd61ed6d30cb2850c9d2c930d8e` (`docs: add Q4_K_XL :8082 16K acceptance reconciliation`), 1 file added, 69 insertions.
+- File published: `docs/q4xl-8082-acceptance-16k-2026-12-28.md`.
+- Evidence: `/var/srv/data/ai/models/bench-results-q4xl-acceptance/2026-12-28T09-21-03Z-task26077-16K/` with `summary.json`, `requests.jsonl`, `resource-samples.jsonl`, `server-evidence.txt`, `manifest.sha256`, preserved copies, and `reconciliation.md`. `sha256sum -c manifest.sha256` verified all files OK.
+- 16K result: server task `26077`, prompt 16,247 / cached 13 / processed 16,234 / completion 31 / total 16,278, marker `LONGCTX-16K`, wall 26.606s, release `n_tokens = 16278, truncated = 0`. Original `/tmp/ctx16k_fixed.json` (SHA-256 `0cd99c273a349d40dd74de153828ab6fe5b11f26cf8dac8d97acf2b3d2c3d8b7`) was `UNVERIFIED` due the pre-patch lifecycle parser; derived record is PASS. No 16K rerun. Prior task `23616` release `16274/truncated 0` retained. 9.3K baseline preserved (SHA-256 `075d5dbcb161178c37497e02d3ec6a74fa4ebc8ef57e81ee7647bc01027809d2`).
+- Harness: `/tmp/ctx_test_fixed.py` current SHA-256 `71a26d7ab0c137bc187ea71bacb865ce74cdfae6d94890455119b60f7cee9cbd` (14,985 bytes), with `/tokenize` calibration, nonce, `max_tokens=256`, busy-slot guard, total-token lifecycle matching, and psutil swap/CPU/process + `resource-samples.jsonl`. No dependencies installed; Python 3.14.9, requests 2.34.2, urllib3 2.8.0, numpy 2.5.5, psutil 7.2.2; `py_compile` OK.
+- Validation: manifest verify OK; 16K `/tokenize` check 16,226 (different nonce); no inference rerun; no service restart/modify; external task `39159` blocked 32K; 64K/96K/128K not started.
+- Branch/push: content commit `cc96e29703a9dfd61ed6d30cb2850c9d2c930d8e` on `main`; this section is the metadata commit. After committing, `git log -1` gives the metadata hash; verify `git rev-list --left-right --count origin/main...HEAD` -> `0 0` and `git ls-remote origin main` matches `HEAD` after push.
+- Untracked `acceptance/strata-baseline-verify/` remains deliberately untracked per §11; not staged.
+- No force-push, rebase, history rewrite, branch-protection bypass, or unrelated change. No production service restart/modify; no Hermes config; no model weights, quantization, context, or GPU assignment changes.
 
