@@ -49,18 +49,18 @@ Missing reports are PENDING, not PASS. A stale/weak `COMPLETE` is corrected to
 `BLOCKED` by the supervisor before the loop continues. There is no path to
 `COMPLETE` that only installs profiles/services or reads an old acceptance report.
 
-## Current state (verified 2026-12-29 ~06:44 UTC)
+## Current state (verified 2026-12-29 ~06:51 UTC)
 
-- `jarvis-mission.service`: active, enabled; supervisor PID 2589090.
-- Last controller PID 2591804 at `JARVIS_PROFILES` when observed; supervisor
-  restarts it after its 60 s backoff and records the PID/resume in
+- `jarvis-mission.service`: active, enabled; supervisor PID 2598070.
+- Last controller PID 2599371 at `BLOCKED` when observed; supervisor restarts
+  it after its 60 s backoff and records the PID/resume in
   `recovery-test.json`.
-- `recovery-test.json`: `status: PASS`, supervisor 2589090, controller
-  2591804, previous 2590418, previous/resumed stage BLOCKED.
+- `recovery-test.json`: `status: PASS`, supervisor 2598070, controller
+  2599371, previous 2598072, previous/resumed stage BLOCKED.
 - `state.json`: `RUNNING`, current stage `BLOCKED`, missing:
   `JARVIS_DELEGATION,JARVIS_TASK_EXECUTION,JARVIS_COMPUTER_USE,COMPRESSION,SOAK`.
 - `RECOVERY: PASS`; `BOOT_PERSISTENCE: PASS`.
-- `COMPLETE: PENDING`; `BLOCKED: PENDING`; no acceptance/publish has run in this
+- `COMPLETE: PENDING`; `BLOCKED: BLOCKED`; no acceptance/publish has run in this
   full-mission state.
 - `q4xl-8082-boot.service` and `agent-zero-boot.service`: enabled and active.
   Containers `q4xl-8082` and `agent-zero` remain running with their original
@@ -73,7 +73,9 @@ Missing reports are PENDING, not PASS. A stale/weak `COMPLETE` is corrected to
 ## What was verified
 
 - `mission_controller.py`, `completion_gate.py`, and `mission_supervisor.py`
-  compile; runtime and repo copies hash-match.
+  compile; runtime and repo copies hash-match. The controller content commit is
+  `4ed6e017c3868cee0231e6e9a6507163f24807fd`; the runtime/repo controller
+  SHA256 is `2f4c27251f858e188d469c1979e67e57730f0618cb6a715604213f55ed56ff96`.
 - The controller reaches the full gate and blocks before acceptance/publish when
   required reports are missing. It does not publish or write COMPLETE.
 - A service restart changed supervisor/controller PIDs and preserved state/

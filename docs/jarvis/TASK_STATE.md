@@ -23,7 +23,7 @@ Phase 5 completes research/documentation, not the full mission. The experimental
 
 - One controller: `jarvis-mission.service` → `mission_supervisor.py` → `mission_controller.py`; observer is read-only.
 - `COMPLETE` only when E2E delegation/task/computer use, compression, recovery, boot persistence, soak, acceptance, and docs publication all PASS. Missing reports are PENDING; stale/weak COMPLETE is corrected to BLOCKED.
-- Current state: service active/enabled, supervisor PID 2589090, last controller PID 2591804, recovery PASS, boot PASS; missing E2E delegation/task/computer use, compression, soak. Not COMPLETE; no publication.
+- Current state: service active/enabled, supervisor PID 2598070, last controller PID 2599371, recovery PASS, boot PASS, `BLOCKED: BLOCKED`/`COMPLETE: PENDING`; missing E2E delegation/task/computer use, compression, soak. Not COMPLETE; no publication.
 - Service restart/recovery verified (PIDs changed, state preserved, supervisor restarted controller). Boot units enabled/active; container start times unchanged.
 - Live gateway restart UNVERIFIED: the Hermes gateway guard blocks restarting the gateway from inside its process tree; the controller loop is gateway-independent, but the live test must run from a separate shell. Host reboot not executed; boot enablement/linger/boot units are configured.
 - Details: `docs/jarvis/phase6/PERSISTENT_CONTROLLER.md`.
