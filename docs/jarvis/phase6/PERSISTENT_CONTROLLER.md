@@ -102,6 +102,13 @@ Missing reports are PENDING, not PASS. A stale/weak `COMPLETE` is corrected to
   inconsistency is still open.
 - **Soak**: `soak-report.json` is absent; the 24–72 h soak has not run.
 
+## Maintenance update — compression config and E2E endpoint (2026-12-29)
+
+- Compression mismatch resolved in the live config: `threshold_tokens` 49,152 → 93,750 for 125,000 context (0.75). Backup: `~/.hermes/config.yaml.20261229T070000Z.bak`. This is configuration only; no `compression-test.json` PASS yet. `compression_test.py` is running/waiting for a stable idle slot and requires a trigger >93,750, a tool-paired first response, a resumed continuation recalling both facts, and an explicit compression log/session event. If the event is absent, the report is BLOCKED.
+- E2E: `e2e_test.py` is ready and runs the required Agent Zero task-executor test first, then Hermes delegation, an informational Hermes terminal task, and computer-use. Agent Zero is BLOCKED by its model preset: `host.docker.internal` → `169.254.1.2:8082`, while the live q4xl server is `127.0.0.1:8082` via pasta (connection refused). `stages.task_execution` therefore remains BLOCKED; a Hermes-only task result is informational and does not replace the Agent Zero path. No E2E PASS report yet.
+- Maintenance runbook: `docs/jarvis/phase6/MAINTENANCE_RUNBOOK.md` (compression rollback, Agent Zero endpoint fix options, soak/gateway/reboot/final gates).
+- The controller remains `RUNNING`/`BLOCKED`; no COMPLETE/publication. The compression config change is reversible and did not alter inference model/GPU/context settings.
+
 ## Resume / operating rules
 
 - Keep one supervisor. Do not start a second controller manually; the supervisor

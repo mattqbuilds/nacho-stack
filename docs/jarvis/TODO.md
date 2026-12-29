@@ -16,6 +16,7 @@ Phase 5 completes research/documentation, not the full mission. The experimental
 - `COMPLETE` only when E2E delegation/task/computer use, compression, recovery, boot persistence, soak, acceptance, and docs publication all PASS. Missing reports are PENDING; stale/weak COMPLETE is corrected to BLOCKED.
 - Current state: service active/enabled, supervisor PID 2598070, last controller PID 2599371, recovery PASS, boot PASS, `BLOCKED: BLOCKED`/`COMPLETE: PENDING`; missing E2E delegation/task/computer use, compression, soak. Not COMPLETE; no publication.
 - Service restart/recovery verified; boot units enabled/active; container start times unchanged.
+- 2026-12-29: compression threshold fixed to 93,750/125,000 (backup `~/.hermes/config.yaml.20261229T070000Z.bak`); compression test runner waiting for idle slot, no PASS report. E2E Agent Zero endpoint blocked (`host.docker.internal`→169.254.1.2:8082 refused; live model 127.0.0.1:8082 via pasta), so `task_execution` remains BLOCKED; no E2E PASS. Controller remains `RUNNING`/`BLOCKED`; no publication.
 - Live gateway restart UNVERIFIED (Hermes gateway guard blocks restarting the gateway from inside its process tree); run from a separate shell. Host reboot not executed; boot enablement/linger/boot units are configured.
 - Details: `docs/jarvis/phase6/PERSISTENT_CONTROLLER.md`.
 
