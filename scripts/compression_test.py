@@ -237,7 +237,6 @@ def main() -> int:
         '--oneshot',
         '--format', 'stream-json',
         '--max-turns', '8',
-        '--run-budget', '900',
         '--yolo',
     ]
     log('running first compression turn')
@@ -264,7 +263,6 @@ def main() -> int:
         '--oneshot',
         '--format', 'stream-json',
         '--max-turns', '3',
-        '--run-budget', '180',
         '--yolo',
     ]
     log('running continuation turn')
