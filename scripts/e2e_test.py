@@ -67,7 +67,7 @@ def idle_for(seconds: int) -> bool:
 def run_hermes(prompt: str, timeout: int = 360) -> tuple[int, str, str, list[dict]]:
     p = subprocess.run(
         [HERMES, 'chat', '-q', prompt, '--oneshot', '--format', 'stream-json',
-         '--max-turns', '6', '--run-budget', '300', '--yolo'],
+         '--max-turns', '6', '--yolo'],
         capture_output=True, text=True, timeout=timeout,
     )
     events: list[dict] = []
