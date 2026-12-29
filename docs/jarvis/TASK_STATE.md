@@ -19,6 +19,15 @@ Last updated: 2026-12-28/29 (MST) — Phase 5 live-state update added; the 2026-
 
 Phase 5 completes research/documentation, not the full mission. The experimental A/B belongs in an approved maintenance window and must not be mixed into ordinary production operation. Gate A must pass before Gate B claims a reliable Jarvis; Gate C only after a measured soak and a verified remote commit.
 
+### Phase 6 — persistent controller (RUNNING / BLOCKED)
+
+- One controller: `jarvis-mission.service` → `mission_supervisor.py` → `mission_controller.py`; observer is read-only.
+- `COMPLETE` only when E2E delegation/task/computer use, compression, recovery, boot persistence, soak, acceptance, and docs publication all PASS. Missing reports are PENDING; stale/weak COMPLETE is corrected to BLOCKED.
+- Current state: service active/enabled, supervisor PID 2589090, last controller PID 2591804, recovery PASS, boot PASS; missing E2E delegation/task/computer use, compression, soak. Not COMPLETE; no publication.
+- Service restart/recovery verified (PIDs changed, state preserved, supervisor restarted controller). Boot units enabled/active; container start times unchanged.
+- Live gateway restart UNVERIFIED: the Hermes gateway guard blocks restarting the gateway from inside its process tree; the controller loop is gateway-independent, but the live test must run from a separate shell. Host reboot not executed; boot enablement/linger/boot units are configured.
+- Details: `docs/jarvis/phase6/PERSISTENT_CONTROLLER.md`.
+
 ## Goal
 
 Upgrade the Bazzite workstation into a local JARVIS assistant: Strata-served Qwen4-35B-A3B Compact primary, Hermes Agent orchestration, Gemma 4 12B sole fallback, Piper voice, documented and committed to the existing GitHub repo.

@@ -116,3 +116,15 @@ Phase 5 completes research/documentation, not the full Jarvis mission. The next 
 | C. Publication and soak | Acceptance tests, docs, rollback drill, 24–72 h soak, and verified GitHub publication | Open |
 
 The experimental A/B tuning belongs in an approved maintenance window. It must not be mixed into ordinary production operation or silently change the live model. Gate A must pass before Gate B claims a reliable Jarvis; Gate C only after a measured soak and a verified remote commit. Phase 5 does not complete A/B/C.
+
+## Persistent controller (Phase 6)
+
+One controller, one completion condition:
+
+- `jarvis-mission.service` → `mission_supervisor.py` → `mission_controller.py`; the observer is read-only.
+- `COMPLETE` only when E2E delegation/task/computer use, compression, recovery, boot persistence, soak, acceptance, and docs publication all PASS. Missing reports are PENDING; a stale/weak COMPLETE is corrected to BLOCKED.
+- Current state (2026-12-29 ~06:44 UTC): service active/enabled, supervisor PID 2589090, last controller PID 2591804, recovery PASS, boot PASS; missing E2E delegation/task/computer use, compression, soak. Not COMPLETE; no publication.
+- Service restart/recovery verified: PIDs changed, state preserved, supervisor restarted the controller. Boot units enabled/active; container start times unchanged.
+- Live gateway restart is UNVERIFIED: the Hermes gateway guard blocks restarting the gateway from inside its process tree; the controller loop is gateway-independent, but the live test must run from a separate shell. Host reboot not executed; boot enablement/linger/boot units are configured.
+
+Details: `docs/jarvis/phase6/PERSISTENT_CONTROLLER.md`.

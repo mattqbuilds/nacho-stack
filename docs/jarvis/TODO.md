@@ -10,6 +10,15 @@ Remaining work and next actions, in priority order.
 
 Phase 5 completes research/documentation, not the full mission. The experimental A/B belongs in an approved maintenance window and must not be mixed into ordinary production operation. Gate A must pass before Gate B claims a reliable Jarvis; Gate C only after a measured soak and a verified remote commit.
 
+## Phase 6 — persistent controller (RUNNING / BLOCKED)
+
+- One controller: `jarvis-mission.service` → `mission_supervisor.py` → `mission_controller.py`; observer is read-only.
+- `COMPLETE` only when E2E delegation/task/computer use, compression, recovery, boot persistence, soak, acceptance, and docs publication all PASS. Missing reports are PENDING; stale/weak COMPLETE is corrected to BLOCKED.
+- Current state: service active/enabled, supervisor PID 2589090, last controller PID 2591804, recovery PASS, boot PASS; missing E2E delegation/task/computer use, compression, soak. Not COMPLETE; no publication.
+- Service restart/recovery verified; boot units enabled/active; container start times unchanged.
+- Live gateway restart UNVERIFIED (Hermes gateway guard blocks restarting the gateway from inside its process tree); run from a separate shell. Host reboot not executed; boot enablement/linger/boot units are configured.
+- Details: `docs/jarvis/phase6/PERSISTENT_CONTROLLER.md`.
+
 ## Phase 5 high priority (2026-12-28/29)
 
 1. **Restore/configure a fallback.** `hermes config get fallback_providers` is `[]` and `llama-gemma.service` is inactive. Decide whether to restore Gemma 4 12B QAT or another approved local fallback. If yes, back up the current Hermes config/units, start the fallback in an approved window, verify exclusive VRAM, `/v1/models`, a real completion, and one tool task, then restore/configure Hermes fallback. If no, document that there is no automatic fallback and the risk. Do not claim an active fallback until verified.

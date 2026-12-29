@@ -1,0 +1,14 @@
+[Unit]
+Description=Start Agent Zero container on boot if stopped
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '/usr/bin/podman container exists agent-zero && /usr/bin/podman container inspect -f "{{.State.Running}}" agent-zero | grep -q true || /usr/bin/podman start agent-zero'
+ExecStop=/bin/sh -c '/usr/bin/podman stop -t 30 agent-zero || true'
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

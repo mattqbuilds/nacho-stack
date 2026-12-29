@@ -1,0 +1,14 @@
+[Unit]
+Description=Start Q4_K_XL llama.cpp container on boot if stopped
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '/usr/bin/podman container exists q4xl-8082 && /usr/bin/podman container inspect -f "{{.State.Running}}" q4xl-8082 | grep -q true || /usr/bin/podman start q4xl-8082'
+ExecStop=/bin/sh -c '/usr/bin/podman stop -t 30 q4xl-8082 || true'
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target
