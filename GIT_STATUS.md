@@ -261,3 +261,20 @@ This section is a later metadata record; sections 1–13 remain historically acc
 - **Branch/push:** content commit `d8e060f` on `main`. This section is the metadata commit; after committing, `git log -1` gives the metadata hash. Verify with `git rev-list --left-right --count origin/main...HEAD` → `0 0` and `git ls-remote origin main` matching `HEAD` after push. No force-push, rebase, history rewrite, branch-protection bypass, or unrelated change. No production service restart/modify; no Hermes config; no model weights, quantization, context, or GPU assignment changes.
 - The pre-existing untracked `acceptance/jarvis-acceptance-20261228T*` files and `acceptance/strata-baseline-verify/` were not staged and remain as found.
 
+## 17. Later update — Phase 5 architecture correction and completion gates (2026-12-29)
+
+- Authorization: user review/correction of the Phase 5 report. Scope: document the corrected runtime and the A/B/C completion gates. **No production changes were made.**
+- **Content commit:** `9e782dd50aad139b9df33f2bd8bac3669e85bab9` (`docs: correct Phase 5 architecture to live Q4_K_XL and add completion gates`), 8 files, 115 insertions(+), 19 deletions(-).
+- **Files changed:**
+  - `README.md` — hardware table no longer labels Strata as current primary; added "Corrected live architecture" diagram; added "Measured vs historical vs experimental"; added "Completion gates" A/B/C.
+  - `docs/architecture.md` — added current-state correction banner and current live architecture table; labeled the old Strata/Gemma sections historical.
+  - `PLAN_JARVIS_STRATA.md` — added historical-installation-plan banner and pointer to the corrected architecture.
+  - `docs/jarvis/phase2/ARCHITECTURE.md` — added historical Phase 2 record banner and pointer to the current architecture.
+  - `docs/jarvis/phase5/03-target-roadmap-acceptance.md` — replaced the target topology with the actual runtime: Hermes 1.1.1 primary orchestrator → specialist profiles → Agent Zero v2.16 bounded executor → memory/durable state → tools/MCP/computer use → `:8082` raw `llama.cpp` 1.2.0-dev Q4_K_XL 131,072; Strata marked historical/candidate and stopped; added §12 Completion gates.
+  - `docs/jarvis/phase5/README.md` — added completion gates A/B/C.
+  - `docs/jarvis/TASK_STATE.md` — added completion gates A/B/C.
+  - `docs/jarvis/TODO.md` — added completion gates A/B/C and the maintenance-window rule.
+- **Key changes:** the corrected diagram shows Hermes 1.1.1 as primary orchestrator, specialist profiles as proposed/mapped (delegation default fail-closed), Agent Zero v2.16 as a bounded executor, memory/durable state, tools/MCP/computer use, and `:8082` as raw `llama.cpp` 1.2.0-dev Q4_K_XL 131,072; Strata 0.2.37 is installed but stopped and is not a parallel component. The README now separates measured live, historical benchmark, and experimental target claims explicitly. Gates A/B/C are defined; Gate A is production reliability, Gate B is Jarvis implementation, and Gate C is publication and soak. The docs state that A/B tuning belongs in an approved maintenance window and must not change the live model automatically.
+- **Validation:** `git diff --cached --check` clean; Markdown link check clean (6 files); no production service/config/model/GPU/context changes; no inference sent; no new benchmark traffic. Pre-existing untracked acceptance files were left untracked.
+- **Branch/push:** content commit `9e782dd` on `main`. This section is the metadata commit; after committing, `git log -1` gives the metadata hash. Verify with `git rev-list --left-right --count origin/main...HEAD` → `0 0` and `git ls-remote origin main` matching `HEAD` after push. No force-push, rebase, history rewrite, branch-protection bypass, or unrelated change. No production service restart/modify; no Hermes config; no model weights, quantization, context, or GPU assignment changes.
+
