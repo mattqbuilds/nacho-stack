@@ -1,6 +1,19 @@
 # Architecture
 
-Last verified: 2026-12-22 (live checks: `nvidia-smi`, Strata `/v1/models`, Hermes logs, Piper CLI).
+> **Current-state correction (2026-12-28/29):** this file was last verified 2026-12-22 and describes the older Strata/8080/Piper topology. The live primary is raw `llama.cpp` 1.2.0-dev Q4_K_XL on `:8082` (131,072 configured, single slot, both GPUs split); Strata 0.2.37 is installed but stopped; `:8081` is exited; `:8080` is free. See `README.md` §Corrected live architecture and `docs/jarvis/phase5/03-target-roadmap-acceptance.md` §5.2 for the authoritative current architecture. This file is retained as the historical Phase 1/2 record.
+
+## Current live architecture (2026-12-28/29)
+
+| Layer | Current state |
+|---|---|
+| Entry / orchestration | Hermes Agent 1.1.1, gateway :8742; specialist profiles proposed/mapped; delegation default fail-closed |
+| Executor | Agent Zero v2.16 `2b0b3a4`, :5080; scoped per-task access |
+| Memory / durable state | Obsidian + FTS5/SQLite + task journal (planned/historical depending on status) |
+| Inference | raw llama.cpp 1.2.0-dev Q4_K_XL container `q4xl-8082` on :8082; 131,072; single slot; both GPUs split; 21,240 MiB CPU expert/PLE; 5,846 MiB MoE cache; CPU share 0.00; MTP n-max 2; q8_0 KV |
+| Fallback | none configured (`fallback_providers: []`; `llama-gemma.service` inactive) |
+| Compression | Hermes 0.75 / `threshold_tokens` 49,152 / target 0.20 / protect 20 / min tail 3 / max attempts 3; 125,000 context inconsistency unresolved |
+
+Last verified: 2026-12-22 (historical live checks: `nvidia-smi`, Strata `/v1/models`, Hermes logs, Piper CLI).
 
 The previous Windows-era layout (Rocky XTTS/RVC, Qwen3.5-9B on 18436, `%LOCALAPPDATA%` paths) is historical and no longer describes this machine.
 
@@ -9,11 +22,13 @@ The previous Windows-era layout (Rocky XTTS/RVC, Qwen3.5-9B on 18436, `%LOCALAPP
 | GPU | VRAM | Role |
 |---|---|---|
 | RTX 3060 Ti (Strata GPU 0) | 8GB | Desktop/compositor; voice target when voice work runs |
-| RTX 3060 (Strata GPU 1) | 12GB | Primary LLM inference — Strata `--gpu 1` |
+| RTX 3060 (Strata GPU 1) | 12GB | Historical primary LLM inference — Strata `--gpu 1` |
 
-The GPUs are not unified. Strata keeps the primary on the 3060 only; the Ti carries desktop overhead (~3GB observed) and is not part of primary inference.
+The GPUs are not unified. Strata keeps the primary on the 3060 only; the Ti carries desktop overhead (~3GB observed) and is not part of primary inference. **Historical only.**
 
-## Primary: Strata + Qwen4-35B-A3B Compact
+## Primary: Strata + Qwen4-35B-A3B Compact (historical)
+
+> Historical 2026-12-22 record. The current primary is raw llama.cpp Q4_K_XL on :8082; this section is retained for the older install record.
 
 - **Engine:** Strata 0.2.37 (build 0.1.89, Python 3.12.15), NVIDIA CUDA backend.
 - **Model:** `qwen4-35b-a3b-compact` (HF `strata-engine/Qwen4-35B-A3B-Strata`, `Qwen4-35B-A3B-Compact-v3.strata`, 15.26 GB) with the required PLE Q4 lookup table (11.52 GB), optional MTP sidecar (375 MB), and vision projector (893 MB).

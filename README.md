@@ -10,11 +10,27 @@ Private monorepo for the Nacho local-AI workstation: reference/architecture docs
 |---|---|
 | CPU | AMD Ryzen 5 5600X |
 | GPU 0 | NVIDIA RTX 3060 Ti 8GB — desktop/compositor and voice target |
-| GPU 1 | NVIDIA RTX 3060 12GB — primary LLM inference (Strata) |
+| GPU 1 | NVIDIA RTX 3060 12GB — current Q4_K_XL inference (raw llama.cpp); historical Strata |
 | RAM | 64GB DDR4 |
 | OS | Bazzite (Fedora Atomic) |
 
-The two GPUs are **not** a unified VRAM pool. The current Q4_K_XL container splits layers across both cards (~9.3 GB on the 3060 12 GB + ~4.6 GB on the 3060 Ti 8 GB); the historical Strata profile used GPU1 only. Do not treat the Ti as a free inference card; desktop/compositor still runs on it.
+The two GPUs are **not** a unified VRAM pool. The current Q4_K_XL container splits layers across both cards (~9.3 GB on the 3060 12 GB + ~4.6 GB on the 3060 Ti 8 GB); the historical Strata profile used GPU1 only. Do not treat the Ti as a free inference card; desktop/compositor still runs on it. **Strata 0.2.37 is installed but stopped; it is a historical/candidate alternative, not the current primary.**
+
+## Corrected live architecture
+
+```text
+User → Hermes gateway :8742
+  → Hermes 1.1.1 (primary orchestrator: plan/route/memory/skills/tools/verifier/scheduler)
+     ├─ specialist profiles: research / engineer / sysops / librarian / browser (proposed/mapped)
+     ├─ Agent Zero v2.16 :5080 (bounded executor: browser/terminal/file; no duplicate model loop)
+     ├─ memory/durable state: Obsidian + FTS5/SQLite + task journal
+     ├─ tools/MCP/computer use: scoped per task, audited, revocable
+     └─ :8082 — raw llama.cpp 1.2.0-dev, Qwen4-35B-A3B Q4_K_XL, 131,072 configured
+          (current primary; 5.14 bpw; single slot; both GPUs split)
+  Strata 0.2.37: installed, runtime stopped — historical/candidate only, not current.
+```
+
+The specialist profiles and delegation routing are proposed/mapped; delegation is default fail-closed. Agent Zero is an executor, not a second orchestrator. The current inference is the `:8082` branch; Strata is not a parallel component.
 
 ## Current JARVIS stack (live 2026-12-28/29; historical 2026-12-22)
 
@@ -31,7 +47,7 @@ nacho-stack/
 ├── README.md                   # this file — overview + current baseline
 ├── .gitignore                  # blocks models, audio, venvs, secrets, runtime state
 ├── docs/
-│   ├── architecture.md         # current Linux/JARVIS architecture and ports
+│   ├── architecture.md         # architecture/ports (historical 12/22 + current-state correction)
 │   ├── jarvis/
 │   │   ├── AGENTS.md           # working rules for agents on this project
 │   │   ├── PROJECT.md          # what the project is and how it fits together
@@ -80,3 +96,23 @@ Historical comparisons: Strata `:8082` (489 requests) median decode 74.0 / prefi
 Jarvis/Hermes acceptance overall: **PASS** (historical, 2026-12-28T232406Z), with recorded limitations: compression commit not verified, STT/VAD not operational, boot persistence gaps, and now no configured automatic fallback (`fallback_providers: []`, `llama-gemma.service` inactive). The Phase 4 report is at `docs/jarvis/phase4/ACCEPTANCE.md`; the current live-state audit is `docs/jarvis/phase5/01-current-assessment.md`.
 
 Phase 5 (this document set) is research/documentation complete: no production changes, no service restarts, no model/config edits. It provides the exact A/B matrix, harness, task suite, acceptance gates, and rollback plan. The next step is an approved maintenance window for the Q4_K_XL MoE-cache/PLE/offload A/B and the Strata-vs-Q4 task-quality A/B. The mission controller completes only after the implementation/documentation commit is pushed and `origin/main` is verified to contain it; it does not complete on a benchmark alone.
+
+### Measured vs historical vs experimental
+
+| Class | Examples | Allowed use |
+|---|---|---|
+| Measured live | `:8082` 240-task log medians (21.68 decode / 387.67 prefill); 16K derived record (702.00 / 18.41 / 26.606 s) | Describe the current baseline; the 16K record is not proof of stable 131K |
+| Historical benchmark | `:8081` 2.76–4.24 / ~416 / ~3.6; Strata 74.0 / 1,616.2 / 96% hit; 9.3K/16K older records | Comparison only; not current production performance |
+| Experimental target | MoE-cache/PLE/offload/KV/split/MTP variants; Strata promotion; future profiles | Hypotheses until the approved-window A/B and task-suite gates pass; never advertise as current |
+
+## Completion gates
+
+Phase 5 completes research/documentation, not the full Jarvis mission. The next implementation work is governed by:
+
+| Gate | Required outcome | Status |
+|---|---|---|
+| A. Production reliability | Resolve fallback, compression threshold, boot persistence, and recovery behavior | Open |
+| B. Jarvis implementation | Install/test specialist profiles, skills, delegation, memory, task execution, Agent Zero, computer use, and voice | Open |
+| C. Publication and soak | Acceptance tests, docs, rollback drill, 24–72 h soak, and verified GitHub publication | Open |
+
+The experimental A/B tuning belongs in an approved maintenance window. It must not be mixed into ordinary production operation or silently change the live model. Gate A must pass before Gate B claims a reliable Jarvis; Gate C only after a measured soak and a verified remote commit. Phase 5 does not complete A/B/C.

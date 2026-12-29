@@ -17,18 +17,19 @@ This file covers deliverables 5–10. Exact commands/flags are in [`BENCHMARK_MA
 
 ```text
 User / Hermes gateway :8742
-  └─ Hermes v1.1.1: planner/router/memory/skills/tools/verifier/scheduler
-       ├─ primary inference (one at a time):
-       │    ├─ Q4_K_XL llama.cpp 1.2.0-dev on :8082 (current; 131K; 5.14 bpw; both GPUs)
-       │    └─ Strata 0.2.37 Compact on :8082/:8083 (speed/128K; Q4-class; historical 74 tok/s)
-       │         switch by maintenance window / explicit profile, not concurrent
-       ├─ execution: Agent Zero v2.16 container :5080 (isolated browser/terminal/file)
-       │    └─ optional host connector F3/F4 + computer-use, per-task, scoped, logged, revoked
-       ├─ voice: Piper TTS (CPU) + faster-whisper/Silero VAD (CPU, push-to-talk first)
-       ├─ vision: CPU/OCR for occasional screens; small VLM on GPU0 only with budget
-       ├─ memory/persistence: Obsidian vault + FTS5/SQLite + task journal + handoffs
-       └─ monitoring/scheduling: nvidia-smi/log metrics + systemd timers + Hermes cron
+  └─ Hermes v1.1.1: primary orchestrator
+       ├─ specialist profiles: research / engineer / sysops / librarian / browser
+       │    (proposed/mapped; delegation default fail-closed; profile_routes not applied)
+       ├─ Agent Zero v2.16 :5080: bounded executor
+       │    (isolated browser/terminal/file; no duplicate model loop; access revoked per task)
+       ├─ memory / durable state: Obsidian + FTS5/SQLite + task journal + handoffs
+       ├─ tools / MCP / computer use: scoped per task, audited, allowlisted, revocable
+       └─ local inference :8082 — raw llama.cpp 1.2.0-dev, Qwen4-35B-A3B Q4_K_XL, 131,072 configured
+            (current primary; 5.14 bpw; single slot; both GPUs split)
+  Strata 0.2.37: installed, runtime stopped — historical/candidate only, not the current primary.
 ```
+
+This is the current runtime. The specialist profiles are proposed/mapped, not all active; delegation is default fail-closed. Strata is not a parallel component; it is a historical/candidate alternative until a validated replacement run exists. The current inference is the `:8082` Q4_K_XL branch.
 
 **GPU policy:** GPU1 (3060 12 GB) is the primary inference card; GPU0 (3060 Ti 8 GB) is desktop/compositor plus the current Q4_K_XL split and optional execution/VLM. The current Q4_K_XL uses both cards; that is a deliberate exception for the 36.2 GB model, not a pool. Do not pool the cards as one VRAM allocator. Do not reassign GPU0 to a 2-card QEngine/Betelgeuse experiment without a desktop-stutter and Podman/native test.
 
@@ -238,3 +239,15 @@ The 2-slot/20K/full row is the 2.76–4.24 / ~416 source. Keep `:8081` isolated;
 4. **Push/verify:** `git push origin main` (or the branch), then `git ls-remote origin main` and `git rev-parse HEAD origin/main` must match; `git rev-list --left-right --count origin/main...HEAD` -> `0 0`; `git status` clean (aside from deliberate untracked artifacts). No force-push/rebase/history rewrite/branch-protection bypass.
 5. **Update `GIT_STATUS.md`:** add a later-update section with the content milestone, file counts, push exit 0, remote hash, clean 0/0, and the explicit note that no production service/config/model/Hermes change was made. Keep the historical sections; do not overwrite them.
 6. **Final report:** state the content commit, metadata commit, remote verification, what was tested/verified, what remains blocked/unverified, and the exact next action (approved maintenance window for the A/B). The mission controller completes only after the implementation/documentation commit is pushed and `origin/main` is verified to contain it; it does not complete on a benchmark alone.
+
+## 12. Completion gates (A/B/C)
+
+Phase 5 completes research/documentation, not the full mission. The next implementation work is governed by:
+
+| Gate | Required outcome | Status |
+|---|---|---|
+| A. Production reliability | Resolve fallback, compression threshold, boot persistence, and recovery behavior | Open |
+| B. Jarvis implementation | Install/test specialist profiles, skills, delegation, memory, task execution, Agent Zero, computer use, and voice | Open |
+| C. Publication and soak | Acceptance tests, docs, rollback drill, 24–72 h soak, and verified GitHub publication | Open |
+
+The experimental A/B tuning belongs in an approved maintenance window. It must not be mixed into ordinary production operation or silently change the live model. Gate A must pass before Gate B claims a reliable Jarvis; Gate C only after a measured soak and a verified remote commit. Phase 5 does not complete A/B/C.

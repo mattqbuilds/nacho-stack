@@ -11,6 +11,14 @@ Last updated: 2026-12-28/29 (MST) — Phase 5 live-state update added; the 2026-
 - **Phase 5 status:** research/documentation complete; **no production changes, no service restarts, no model/config edits**. Deliverables: `docs/jarvis/phase5/README.md`, `01-current-assessment.md`, `02-bottleneck-and-research.md`, `02b-research-and-comparison.md`, `03-target-roadmap-acceptance.md`, `BENCHMARK_MATRIX.md`, and `scripts/jarvis_phase5_bench.py` (dry-run/idle-guard tested; actual traffic requires `--confirm-traffic`).
 - **Next:** approved maintenance window A/B (MoE cache CPU share, `-cmoe`/PLE offload, KV q4_0, split mode, threads, MTP n-max), then Strata-vs-Q4 task-quality A/B, then restore/configure fallback, resolve compression threshold, add boot persistence, STT/VAD push-to-talk, and a 24–72 h soak/rollback drill.
 
+## Completion gates (A/B/C)
+
+- **A. Production reliability:** resolve fallback, compression threshold, boot persistence, and recovery behavior. Open.
+- **B. Jarvis implementation:** install/test specialist profiles, skills, delegation, memory, task execution, Agent Zero, computer use, and voice. Open.
+- **C. Publication and soak:** acceptance tests, docs, rollback drill, 24–72 h soak, and verified GitHub publication. Open.
+
+Phase 5 completes research/documentation, not the full mission. The experimental A/B belongs in an approved maintenance window and must not be mixed into ordinary production operation. Gate A must pass before Gate B claims a reliable Jarvis; Gate C only after a measured soak and a verified remote commit.
+
 ## Goal
 
 Upgrade the Bazzite workstation into a local JARVIS assistant: Strata-served Qwen4-35B-A3B Compact primary, Hermes Agent orchestration, Gemma 4 12B sole fallback, Piper voice, documented and committed to the existing GitHub repo.

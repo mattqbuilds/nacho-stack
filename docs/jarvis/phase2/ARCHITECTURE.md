@@ -1,5 +1,7 @@
 # PROJECT NACHO — ARCHITECTURE
 
+> **Historical Phase 2 record.** The current live runtime is raw `llama.cpp` Q4_K_XL on `:8082`, not Strata. See `README.md` §Corrected live architecture and `docs/jarvis/phase5/03-target-roadmap-acceptance.md` §5.2. This file is retained for historical traceability; those are authoritative for the current architecture.
+
 **Updated:** 2026-12-27T01:35:55Z
 **Principle:** one coherent assistant, Hermes primary; Agent Zero isolated specialist; existing Qwen4 backend reused. No duplicate inference service.
 

@@ -1,4 +1,6 @@
 # INSTALLATION PLAN: Strata + Qwen4
+
+> **Historical installation plan.** Do not follow this for the current production primary. The live `:8082` is raw `llama.cpp` 1.2.0-dev Q4_K_XL; Strata 0.2.37 is installed but stopped; `:8081` is exited; `:8080` is free. See `README.md` §Corrected live architecture and `docs/jarvis/phase5/03-target-roadmap-acceptance.md` §5.2. This plan is retained for the older Strata install record.
 ## 1. Environment Audit (Complete)
 - OS: Bazzite (Fedora Atomic)
 - GPU 0: RTX 3060 Ti 8GB (Voice Target)

@@ -2,6 +2,14 @@
 
 Remaining work and next actions, in priority order.
 
+## Completion gates (A/B/C)
+
+- **A. Production reliability:** resolve fallback, compression threshold, boot persistence, and recovery behavior.
+- **B. Jarvis implementation:** install/test specialist profiles, skills, delegation, memory, task execution, Agent Zero, computer use, and voice.
+- **C. Publication and soak:** acceptance tests, docs, rollback drill, 24–72 h soak, and verified GitHub publication.
+
+Phase 5 completes research/documentation, not the full mission. The experimental A/B belongs in an approved maintenance window and must not be mixed into ordinary production operation. Gate A must pass before Gate B claims a reliable Jarvis; Gate C only after a measured soak and a verified remote commit.
+
 ## Phase 5 high priority (2026-12-28/29)
 
 1. **Restore/configure a fallback.** `hermes config get fallback_providers` is `[]` and `llama-gemma.service` is inactive. Decide whether to restore Gemma 4 12B QAT or another approved local fallback. If yes, back up the current Hermes config/units, start the fallback in an approved window, verify exclusive VRAM, `/v1/models`, a real completion, and one tool task, then restore/configure Hermes fallback. If no, document that there is no automatic fallback and the risk. Do not claim an active fallback until verified.

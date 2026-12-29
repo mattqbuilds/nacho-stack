@@ -64,6 +64,18 @@
 - That the 16K 18.41 tok/s decode figure represents steady-state speed. It is a 31-token output; the 50K/11K tasks with 4,000–9,000-token outputs are the better decode evidence (19–26 tok/s).
 - That the 8081 2-slot numbers are interactive. They are not; they are a two-request offload stress test.
 
+## Completion gates (A/B/C)
+
+Phase 5 completes research/documentation, not the full mission. The next implementation work is governed by:
+
+| Gate | Required outcome | Status |
+|---|---|---|
+| A. Production reliability | Resolve fallback, compression threshold, boot persistence, and recovery behavior | Open |
+| B. Jarvis implementation | Install/test specialist profiles, skills, delegation, memory, task execution, Agent Zero, computer use, and voice | Open |
+| C. Publication and soak | Acceptance tests, docs, rollback drill, 24–72 h soak, and verified GitHub publication | Open |
+
+The experimental A/B tuning belongs in an approved maintenance window. It must not be mixed into ordinary production operation or silently change the live model. Gate A must pass before Gate B claims a reliable Jarvis; Gate C only after a measured soak and a verified remote commit. Phase 5 does not complete A/B/C.
+
 ## Immediate next actions
 
 1. Reconcile the README/architecture docs to the live Q4_K_XL topology (this phase).
