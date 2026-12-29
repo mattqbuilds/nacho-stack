@@ -14,15 +14,15 @@ Private monorepo for the Nacho local-AI workstation: reference/architecture docs
 | RAM | 64GB DDR4 |
 | OS | Bazzite (Fedora Atomic) |
 
-The two GPUs are **not** a unified VRAM pool. Strata's `--gpu 1` selects the 12GB RTX 3060; the 3060 Ti is not allocated to primary inference. Separate voice work, when it runs, uses the Ti.
+The two GPUs are **not** a unified VRAM pool. The current Q4_K_XL container splits layers across both cards (~9.3 GB on the 3060 12 GB + ~4.6 GB on the 3060 Ti 8 GB); the historical Strata profile used GPU1 only. Do not treat the Ti as a free inference card; desktop/compositor still runs on it.
 
-## Current JARVIS stack (verified 2026-12-22)
+## Current JARVIS stack (live 2026-12-28/29; historical 2026-12-22)
 
-- **Primary inference:** Strata q4xl profile serving `qwen4-35b-a3b-compact` (Qwen4-35B-A3B, Unsloth Dynamic UD Q4_K_XL) at `http://127.0.0.1:8082/v1`. 131,072-token context, INT8 KV cache, MTP enabled, vision enabled, PLE Q4 lookup table. Managed 8082 profile; primary inference uses the RTX 3060 12GB (GPU 1).
-- **Agent orchestration:** Hermes Agent 1.0.8, config at `~/.hermes/config.yaml`. Strata is primary; Gemma 4 12B is the only fallback.
-- **Fallback:** Gemma 4 12B QAT through llama.cpp on the same local endpoint. It is activated only when the primary is stopped or failing; the failover procedure stops the primary before starting it so the two models never share VRAM. Gemma is served at 64K context so Hermes' 64K compression minimum is met.
-- **Voice:** Piper 1.2.0 with `en_US-lessac-medium` for text-to-speech. Speech-to-text is not operational (the faster-whisper base cache is incomplete) and no VAD service is installed; this is a pre-existing gap, not a regression.
-- **Context compression:** Hermes automatic compression is enabled. Its effective trigger is 55,705 tokens (85% of 64K). Automated commits in CLI-resumed sessions are not yet verified — see `docs/jarvis/KNOWN_LIMITATIONS.md`.
+- **Primary inference:** raw `llama.cpp` 1.2.0-dev Q4_K_XL container `q4xl-8082` at `http://127.0.0.1:8082/v1` — `Qwen4-35B-A3B-UD-Q4_K_XL`, 56,376,690,560 params / 36,228,357,632 bytes / 5.14 bpw average, 131,072 context, single slot, both GPUs split, 21,240 MiB expert/PLE weights in pinned CPU, 5,846 MiB MoE cache, `--moe-cache-cpu-share 0.00`, MTP draft n-max 2, q8_0 KV, FA on. Strata 0.2.37 is installed but its runtime is **stopped**; `:8081` is exited; `:8080` is free. The live log shows 240 tasks / 231 completed / 185 long, median decode 21.68 tok/s (p90 34.14), median prefill 387.67 tok/s (p90 462.93), median MTP acceptance 0.75.
+- **Agent orchestration:** Hermes Agent **1.1.1** (`2026.9.24`, local `4f19896848cf`), config at `~/.hermes/config.yaml`. Primary is the Q4_K_XL path on `:8082`, context 125,000, compression 0.75 / `threshold_tokens` 49,152 / target 0.20 / protect last 20 / min tail 3 / max attempts 3 / `checkpoint_required false` / `prepare_ahead true`. `fallback_providers` is currently `[]` and `llama-gemma.service` is inactive, so **there is no configured automatic fallback right now**.
+- **Fallback:** historically Gemma 4 12B QAT through llama.cpp was the sole fallback, tested via a controlled failover. It is **not currently configured or running**; restore/configure it in an approved maintenance window if redundancy is required. Do not claim an active fallback.
+- **Voice:** Piper 1.2.0 with `en_US-lessac-medium` for text-to-speech is verified. Speech-to-text is not operational (the faster-whisper base cache is incomplete) and no VAD service is installed; the physical Wavo POD USB mic is present, but the live user-voice path is unverified. This is a pre-existing gap, not a regression.
+- **Context compression:** Hermes automatic compression is enabled, but the live values are 0.75 / `threshold_tokens` 49,152 (0.75 × 65,536) — not 0.75 / 93,750 and not 0.50 / 55,705. The 125,000 context vs 49,152 threshold is an unresolved inconsistency. Automated commits in CLI-resumed sessions are not yet verified — see `docs/jarvis/KNOWN_LIMITATIONS.md` and `docs/jarvis/phase5/01-current-assessment.md`.
 
 ## Repository layout
 
@@ -67,22 +67,16 @@ nacho-stack/
 
 ## Status
 
-JARVIS deployment completed 2026-12-22: Strata primary serving Qwen4-35B-A3B Compact on the RTX 3060, Hermes pointed at it with Gemma as sole fallback, and controlled failover/restore tested. See `docs/jarvis/VERIFICATION.md` for the acceptance table and `docs/jarvis/KNOWN_LIMITATIONS.md` for what is not verified. Repo scaffolded 2026-12-11; earlier Windows-era baseline is historical.
+JARVIS deployment completed 2026-12-22: Strata primary serving Qwen4-35B-A3B Compact on the RTX 3060, Hermes pointed at it with Gemma as sole fallback, and controlled failover/restore tested. That is historical. As of 2026-12-28/29 the live `:8082` is a raw `llama.cpp` 1.2.0-dev Q4_K_XL container; Strata is installed but stopped, `:8081` is exited, and `:8080` is free. Hermes 1.1.1 points at the Q4_K_XL path; `fallback_providers` is empty and `llama-gemma.service` is inactive. See `docs/jarvis/phase5/README.md` for the current assessment, bottleneck analysis, research sources, target architecture, roadmap, exact benchmark matrix, safe implementation/rollback, acceptance criteria, and the verified/hypothesis/untested split. Repo scaffolded 2026-12-11; earlier Windows-era baseline is historical.
 
-## 2026-12-28 long-context and Jarvis acceptance
+## 2026-12-28/29 live state and Phase 5
 
-Live runtime: Strata q4xl on `127.0.0.1:8082`, serving `qwen4-35b-a3b-compact` (Qwen4-35B-A3B, Unsloth Dynamic UD Q4_K_XL) with a 131,072-token context. Primary inference uses the RTX 3060 12GB (GPU 1); the 3060 Ti remains desktop/voice.
+Live `:8082`: raw `llama.cpp` 1.2.0-dev Q4_K_XL container `q4xl-8082` (image digest `61cbaa7b…`, commit `6a72ead81`), 131,072 context, single slot, both GPUs split, 21,240 MiB CPU expert/PLE weights, 5,846 MiB MoE cache, CPU share 0.00, MTP n-max 2, q8_0 KV, FA on, 12 threads. Live log: 240 tasks / 231 completed / 185 with ≥100 output tokens; median decode 21.68 tok/s (p90 34.14), median prefill 387.67 tok/s (p90 462.93), median MTP acceptance 0.75. Historical 16K record: 702.00 prefill / 18.41 decode (31 tokens) / 26.606 s wall; 9.3K: 624.10 / 26.50 / 16.55 s.
 
-| Rung | Result |
-|---|---|
-| 16K | PASS |
-| 32K | PASS |
-| 64K | PASS |
-| 96K | PASS |
-| 128K | PASS |
+Context ladder: 16K is a historical derived PASS (task 26077; original JSON UNVERIFIED due the stale parser); 32K was blocked by an external task (no inference sent); 64K/96K/128K are not started. Do not claim 128K verified.
 
-The 16K and 32K records are derived from clean server task releases; the original 32K directory is preserved as `UNVERIFIED`. The 9.3K historical rung passed.
+Historical comparisons: Strata `:8082` (489 requests) median decode 74.0 / prefill 1,616.2 / 96% expert hit / 58–72% MTP; `:8081` IQ4_XS 2-slot full 20K/slot 2.76–4.24 decode / ~416 prefill / ~3.6 aggregate / 142.037 s wall. The Strata runtime is stopped; `:8081` is exited. These are baselines, not current live measurements.
 
-Jarvis/Hermes acceptance overall: **PASS**. Report: [`acceptance/jarvis-acceptance-20261228T232406Z.md`](acceptance/jarvis-acceptance-20261228T232406Z.md) and [`docs/jarvis/phase4/ACCEPTANCE.md`](docs/jarvis/phase4/ACCEPTANCE.md). Limitations recorded: none recorded.
+Jarvis/Hermes acceptance overall: **PASS** (historical, 2026-12-28T232406Z), with recorded limitations: compression commit not verified, STT/VAD not operational, boot persistence gaps, and now no configured automatic fallback (`fallback_providers: []`, `llama-gemma.service` inactive). The Phase 4 report is at `docs/jarvis/phase4/ACCEPTANCE.md`; the current live-state audit is `docs/jarvis/phase5/01-current-assessment.md`.
 
-The mission controller completes only after the implementation/documentation commit is pushed and `origin/main` is verified to contain it. It does not complete on the last context benchmark.
+Phase 5 (this document set) is research/documentation complete: no production changes, no service restarts, no model/config edits. It provides the exact A/B matrix, harness, task suite, acceptance gates, and rollback plan. The next step is an approved maintenance window for the Q4_K_XL MoE-cache/PLE/offload A/B and the Strata-vs-Q4 task-quality A/B. The mission controller completes only after the implementation/documentation commit is pushed and `origin/main` is verified to contain it; it does not complete on a benchmark alone.

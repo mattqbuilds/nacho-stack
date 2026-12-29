@@ -1,6 +1,15 @@
 # TASK_STATE.md
 
-Last updated: 2026-12-22 (MST).
+Last updated: 2026-12-28/29 (MST) — Phase 5 live-state update added; the 2026-12-22 sections below remain historical.
+
+## Phase 5 live-state update (2026-12-28/29)
+
+- **Live `:8082` is a raw `llama.cpp` 1.2.0-dev Q4_K_XL container (`q4xl-8082`), not Strata.** Image digest `61cbaa7b…`, commit `6a72ead81`; 131,072 context; single slot; both GPUs split; 21,240 MiB expert/PLE weights in pinned CPU; 5,846 MiB MoE cache; `--moe-cache-cpu-share 0.00`; MTP n-max 2; q8_0 KV; FA on; 12 threads; `--cache-reuse` disabled.
+- **Live log:** 240 tasks / 231 completed / 185 with ≥100 output tokens; median decode 21.68 tok/s (p90 34.14), median prefill 387.67 tok/s (p90 462.93), median MTP acceptance 0.75. Historical 16K: 702.00 prefill / 18.41 decode (31 tokens) / 26.606 s wall. Historical 9.3K: 624.10 / 26.50 / 16.55 s.
+- **Strata 0.2.37** is installed but its runtime is **stopped**. `:8081` is exited (37 h); `:8080` is free. Agent Zero v2.16 (`2b0b3a4`) is running on `:5080`, not quadlet, with no boot auto-start. Hermes 1.1.1 (`4f19896848cf`) is on `:8742`, primary Q4_K_XL path, context 125,000, compression 0.75 / `threshold_tokens` 49,152 / target 0.20 / protect last 20 / min tail 3 / max attempts 3 / `checkpoint_required false` / `prepare_ahead true`.
+- **New risks:** `hermes config get fallback_providers` returns `[]` and `llama-gemma.service` is inactive — there is currently no configured automatic fallback. The 125,000 context vs 49,152 compression threshold is an unresolved inconsistency. Boot persistence is missing for the Q4_K_XL container, Strata, and Agent Zero.
+- **Phase 5 status:** research/documentation complete; **no production changes, no service restarts, no model/config edits**. Deliverables: `docs/jarvis/phase5/README.md`, `01-current-assessment.md`, `02-bottleneck-and-research.md`, `02b-research-and-comparison.md`, `03-target-roadmap-acceptance.md`, `BENCHMARK_MATRIX.md`, and `scripts/jarvis_phase5_bench.py` (dry-run/idle-guard tested; actual traffic requires `--confirm-traffic`).
+- **Next:** approved maintenance window A/B (MoE cache CPU share, `-cmoe`/PLE offload, KV q4_0, split mode, threads, MTP n-max), then Strata-vs-Q4 task-quality A/B, then restore/configure fallback, resolve compression threshold, add boot persistence, STT/VAD push-to-talk, and a 24–72 h soak/rollback drill.
 
 ## Goal
 
