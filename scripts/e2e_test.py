@@ -17,6 +17,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 import urllib.request
 from datetime import datetime, timezone
@@ -219,6 +220,20 @@ def write_report(**fields) -> None:
 
 
 def main() -> int:
+    if '--agent-zero-only' in sys.argv:
+        az = run_agent_zero_task()
+        log(f'agent zero task execution: {az["status"]}')
+        write_report(
+            overall='BLOCKED',
+            stages={'delegation': 'BLOCKED', 'task_execution': 'BLOCKED', 'computer_use': 'BLOCKED'},
+            tests={'agent_zero_task_execution': az},
+            agent_zero_endpoint='BLOCKED' if az['status'] != 'PASS' else 'PASS',
+            agent_zero_task_execution=az['status'],
+            hermes_task_execution='BLOCKED',
+            details='Agent Zero-only check; no inference sent. The required task executor is blocked by its model endpoint; delegation/computer-use were not run in this partial pass.',
+        )
+        return 0 if az['status'] == 'PASS' else 7
+
     if not idle_for(30):
         write_report(overall='BLOCKED', details='inference slot remained busy; no E2E test sent')
         return 3
