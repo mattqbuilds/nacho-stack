@@ -533,7 +533,7 @@ def finalize_mission(state):
               last_error='no acceptance report produced',
               recovery='inspect acceptance_runner output; do not publish')
         stage(state, 'COMPLETE', 'PENDING', criteria='terminal state')
-        stage(state, 'BLOCKED', 'PENDING', criteria='specific blocker/approval')
+        stage(state, 'BLOCKED', 'BLOCKED', criteria='specific blocker/approval')
         heartbeat(state, 'BLOCKED', note='acceptance report missing')
         return False
 
@@ -545,7 +545,7 @@ def finalize_mission(state):
               evidence=[str(report_json)], last_error='hard checks not passing: ' + ','.join(bad),
               recovery='fix/hard-verify blocked checks; do not publish an incomplete acceptance')
         stage(state, 'COMPLETE', 'PENDING', criteria='terminal state')
-        stage(state, 'BLOCKED', 'PENDING', criteria='specific blocker/approval')
+        stage(state, 'BLOCKED', 'BLOCKED', criteria='specific blocker/approval')
         heartbeat(state, 'BLOCKED', note='acceptance hard checks blocked: ' + ','.join(bad))
         return False
 
@@ -554,7 +554,7 @@ def finalize_mission(state):
               last_error='acceptance overall ' + report['overall'],
               recovery='do not publish; fix failures; rerun acceptance')
         stage(state, 'COMPLETE', 'PENDING', criteria='terminal state')
-        stage(state, 'BLOCKED', 'PENDING', criteria='specific blocker/approval')
+        stage(state, 'BLOCKED', 'BLOCKED', criteria='specific blocker/approval')
         heartbeat(state, 'BLOCKED', note='acceptance incomplete')
         return False
 
@@ -563,7 +563,7 @@ def finalize_mission(state):
     missing = gate.missing_required(state, exclude={'JARVIS_ACCEPTANCE', 'DOCS_PUBLISH'})
     if missing:
         stage(state, 'COMPLETE', 'PENDING', criteria='terminal state')
-        stage(state, 'BLOCKED', 'PENDING',
+        stage(state, 'BLOCKED', 'BLOCKED',
               last_error='required stages incomplete: ' + ','.join(missing),
               recovery='finish/verify the missing stages; do not publish')
         heartbeat(state, 'BLOCKED', note='pre-publish gate failed: ' + ','.join(missing))
@@ -580,7 +580,7 @@ def finalize_mission(state):
         stage(state, 'DOCS_PUBLISH', 'BLOCKED', last_error=f'publish exception: {e}',
               recovery='inspect git/remote; no force push; do not claim complete')
         stage(state, 'COMPLETE', 'PENDING', criteria='terminal state')
-        stage(state, 'BLOCKED', 'PENDING', criteria='specific blocker/approval')
+        stage(state, 'BLOCKED', 'BLOCKED', criteria='specific blocker/approval')
         heartbeat(state, 'BLOCKED', note='publish exception')
         return False
 
@@ -589,7 +589,7 @@ def finalize_mission(state):
               last_error='push/remote verification failed',
               recovery='inspect git push/fetch; no force push; do not claim complete')
         stage(state, 'COMPLETE', 'PENDING', criteria='terminal state')
-        stage(state, 'BLOCKED', 'PENDING', criteria='specific blocker/approval')
+        stage(state, 'BLOCKED', 'BLOCKED', criteria='specific blocker/approval')
         heartbeat(state, 'BLOCKED', note='publication/remote verification failed')
         return False
 
@@ -603,7 +603,7 @@ def finalize_mission(state):
     ok_all, missing_all = gate.validate_completion(state)
     if not ok_all:
         stage(state, 'COMPLETE', 'PENDING', criteria='terminal state')
-        stage(state, 'BLOCKED', 'PENDING',
+        stage(state, 'BLOCKED', 'BLOCKED',
               last_error='required stages incomplete after publish: ' + ','.join(missing_all),
               recovery='do not claim COMPLETE; finish/verify missing stages')
         heartbeat(state, 'BLOCKED', note='post-publish gate failed: ' + ','.join(missing_all))
@@ -680,7 +680,7 @@ def main():
                   last_error='ladder rung incomplete after 3 attempts/slot waits; Jarvis/publication withheld',
                   recovery='wait for external inference tasks to release; rerun controller (do not kill/restart runtime); no publish')
             stage(state, 'COMPLETE', 'PENDING', criteria='terminal state')
-            stage(state, 'BLOCKED', 'PENDING', criteria='external slot/ladder blocker')
+            stage(state, 'BLOCKED', 'BLOCKED', criteria='external slot/ladder blocker')
             heartbeat(state, 'BLOCKED', note=f'{stage_name} incomplete; Jarvis/publication withheld')
             return 0
     rows = verify_ladder(state)
@@ -689,7 +689,7 @@ def main():
               evidence=rows, last_error='64K/96K/128K not all clean PASS; Jarvis/publication withheld',
               recovery='finish ladder with clean server PASS; no publish')
         stage(state, 'COMPLETE', 'PENDING', criteria='terminal state')
-        stage(state, 'BLOCKED', 'PENDING', criteria='ladder incompleteness')
+        stage(state, 'BLOCKED', 'BLOCKED', criteria='ladder incompleteness')
         heartbeat(state, 'BLOCKED', note='ladder incomplete; Jarvis/publication withheld')
         return 0
     highest = next((r['target'] for r in reversed(rows) if r['passes']), None)
@@ -719,7 +719,7 @@ def main():
     missing = run_required_checks(state)
     if missing:
         stage(state, 'COMPLETE', 'PENDING', criteria='terminal state')
-        stage(state, 'BLOCKED', 'PENDING',
+        stage(state, 'BLOCKED', 'BLOCKED',
               last_error='required stages incomplete: ' + ','.join(missing),
               recovery='finish/verify the missing stages; do not publish or claim COMPLETE')
         heartbeat(state, 'BLOCKED', note='full completion not met: ' + ','.join(missing))
