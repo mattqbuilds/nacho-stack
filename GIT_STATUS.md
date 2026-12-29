@@ -338,3 +338,13 @@ This section is a later metadata record; sections 1–13 remain historically acc
 - **Verification:** `py_compile` OK runtime/repo; test hashes match; scripts ready. Not verified: actual compression trigger/continuation (rerun pending), full E2E delegation/computer-use (pending slot/Agent Zero fix), soak, separate-shell gateway restart, host reboot. The maintenance runbook remains the approved path.
 - **Branch/push:** content commits `7bd6931`, `1e0f2b1`, `0c3202b` on `main`. This section is the metadata commit; after committing, `git log -1` gives the metadata hash. Verify with `git rev-list --left-right --count origin/main...HEAD` → `0 0` and `git ls-remote origin main` matching `HEAD` after push. No force-push, rebase, history rewrite, branch-protection bypass, or unrelated change.
 - The pre-existing untracked `acceptance/jarvis-acceptance-20261228T*` files and `acceptance/strata-baseline-verify/` were not staged and remain as found.
+
+## 23. Queued sequential validation (2026-12-29)
+
+- Authorization: keep BLOCKED; no publish/COMPLETE; E2E/compression immediate; soak only after validated config; gateway separate shell; reboot approved; no A/B; no manufactured reports.
+- **Queued runner:** background `proc_d9606bf302d2` waits for an idle slot, retries the full `e2e_test.py` up to 20 minutes, then runs `compression_test.py`. Full E2E will overwrite the Agent Zero-only partial with delegation/computer-use results and `task_execution: BLOCKED` (Agent Zero endpoint), overall `BLOCKED`. Compression rerun will overwrite the old CLI-error BLOCKED report only with a real result. The old reports are not PASS.
+- **Slot:** busy with task 310280; runner waits and does not send inference while busy. No inference was sent for the Agent Zero-only check.
+- **Controller:** remains `RUNNING`/`BLOCKED`; gate missing seven stages (delegation, task execution, computer use, compression, soak, acceptance, docs publication); no COMPLETE/publication.
+- **Verification:** runner/script hashes match content commits `1e0f2b1`/`0c3202b`; `py_compile` OK. Not verified: full E2E delegation/computer-use (queued), compression trigger/continuation (queued), soak, separate-shell gateway restart, host reboot. The maintenance runbook remains the approved path.
+- **Branch/push:** content commits `7bd6931`, `1e0f2b1`, `0c3202b` on `main`; this section is the metadata commit. Verify with `git rev-list --left-right --count origin/main...HEAD` → `0 0` and `git ls-remote origin main` matching `HEAD` after push. No force-push, rebase, history rewrite, branch-protection bypass, or unrelated change.
+- The pre-existing untracked `acceptance/jarvis-acceptance-20261228T*` files and `acceptance/strata-baseline-verify/` were not staged and remain as found.
