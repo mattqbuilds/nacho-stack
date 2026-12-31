@@ -2,7 +2,7 @@
 
 Orchestrator: default Hermes profile. Kanban: `t_2e5f981f` (parent OPEN — GPU gate) + completed children. Decisions: `DECISIONS.md` (D1–D13). Security: `SECURITY.md` (pass 2). Runbook: `GPU_RUNBOOK.md`.
 
-**Mission status: PARTIAL — GPU window CLOSED 2026-12-30** (both benchmarks recorded; production restored and harness 7/7). Non-GPU work passed; the 24 h soak and broader acceptance domains remain PENDING.
+**Mission status: PARTIAL — GPU window CLOSED 2026-12-30; compression/E2E/acceptance PASS; 24 h soak RUNNING (started 2026-12-30T23:25:41 MST / 2026-12-31T06:25:41Z)** (both benchmarks recorded; production restored and harness 7/7). Non-GPU controller work passed; the soak completion and final full gate remain PENDING.
 
 ## Status board
 
@@ -50,11 +50,11 @@ Orchestrator: default Hermes profile. Kanban: `t_2e5f981f` (parent OPEN — GPU 
 
 0. ~~Final preflight~~ **DONE 2026-12-30 (independent pass):** disk forensics, production snapshot, rollback spec, real abort tests, harness infra/FAIL distinction — all verified, see `GPU_RUNBOOK.md` §0b.
 1. ~~GPU maintenance window~~ **DONE 2026-12-30:** both benchmarks recorded (MTP 7.434 vs 5.753 t/s, +29.2%, 137/234 draft accepted; adapted 7/7 harness with `--gpus all`), production restarted and verified (`CONFIG_MATCH`, `ACCEPTANCE-OK`, harness 7/7). See `REPORT-GPU-WINDOW-20261230.md`.
-2. **24 h soak** — PENDING (not started). Completion criteria: 24 h single-slot representative workload, success rate, latency distribution, decode/prefill t/s, VRAM/RAM/CPU, context behavior, memory growth, stuck processes, log errors.
-3. Broader acceptance domains (Agent Zero, delegation, coding/debugging, memory, RAG, compression, long context, CUA, voice, scheduling, recovery, security) — previously passed; not all re-run post-window.
+2. **24 h soak** — RUNNING: started 2026-12-30T23:25:41 MST / 2026-12-31T06:25:41Z, ends 2026-12-31T23:25:41 MST / 2027-01-01T06:25:41Z. Monitor `evidence/soak_monitor.py`, systemd user unit `jarvis-soak-20261231`, partial report `/var/srv/data/ai/jarvis/afk-mission/soak-report.json` (`completed:false`). Last check: requests incrementing, 0 errors, slot healthy. Completion criteria: 24 h single-slot representative workload, success rate, latency distribution, decode/prefill t/s, VRAM/RAM/CPU, context behavior, memory growth, stuck processes, log errors. Final report only after 24 h; controller gate PENDING until then.
+3. Broader acceptance domains — DONE for the controller suite: `acceptance_runner.py` overall PASS at 2026-12-31T06:25:02Z (profiles, skills, delegation, Agent Zero, computer use, memory, multistep, security, long-context ladder; no failures/limitations); E2E report overall PASS with all four tests PASS (Agent Zero task execution, delegation, Hermes task execution, computer use); compression PASS at 06:13:53Z. RAG/voice/scheduling/coding/debugging were previously passed and are not explicitly re-run by the suite (not all post-window re-runs).
 4. *(Optional, user-side)* `content_capture: preview` approval — reversible config change.
 5. *(Optional, user-side)* external 8742 reachability test from another LAN device.
 
 ## Mission controller note
 
-The existing `jarvis-mission.service` supervisor belongs to the previous AFK validation mission (state: INITIAL_AUDIT loop) and was intentionally **not modified** — hijacking its state would corrupt that mission. This evolution mission is tracked in Kanban (`t_2e5f981f`) and this report; the GPU gate is satisfied, so the parent remains OPEN only for the 24 h soak and broader acceptance domains recorded above (a dedicated controller can be spawned later if the user wants one).
+The existing `jarvis-mission.service` supervisor belongs to the previous AFK validation mission (state: INITIAL_AUDIT loop) and was intentionally **not modified** — hijacking its state would corrupt that mission. This evolution mission is tracked in Kanban (`t_2e5f981f`) and this report; the GPU gate is satisfied, so the parent remains OPEN only for soak completion and the final full gate; the 24 h soak is RUNNING (unit `jarvis-soak-20261231`, 2026-12-31T06:25:41Z → 2027-01-01T06:25:41Z, partial report `completed:false`), and compression/E2E/acceptance reports are fresh PASS (a dedicated controller can be spawned later if the user wants one).

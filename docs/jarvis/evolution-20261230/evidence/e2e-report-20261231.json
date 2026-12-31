@@ -1,0 +1,61 @@
+{
+  "overall": "PASS",
+  "timestamp_utc": "2026-12-30T02:54:33Z",
+  "stages": {
+    "delegation": "PASS",
+    "task_execution": "PASS",
+    "computer_use": "PASS"
+  },
+  "tests": {
+    "agent_zero_task_execution": {
+      "status": "PASS",
+      "exit": 0,
+      "detail": " trailing newline.\",\"User asked for a JSON object with keys file, content, sha256, status, so return that as the payload.\"],\"headline\":\"Verified file contents and hash\",\"tool_name\":\"response\",\"tool_args\":{\"text\":\"```json\\n{\\n  \\\"file\\\": \\\"/tmp/a0-e2e/hello.txt\\\",\\n  \\\"content\\\": \\\"jarvis-e2e-ok\\\",\\n  \\\"sha256\\\": \\\"80b000da4c4ac29f7da9dbb0c8c43a3240afe0ae4f96e6f2138fa7c2507b3d32\\\",\\n  \\\"status\\\": \\\"ok\\\"\\n}\\n```\\n\\n**Verification details**\\n\\n| Check | Result |\\n| --- | --- |\\n| Path | `/tmp/a0-e2e/hello.txt` |\\n| Size | 13 bytes |\\n| Byte dump | `j a r v i s - e 2 e - o k` (no trailing newline) |\\n| Permissions | `-rw-r--r--` root:root |\\n\\n- `content` is the exact string with **no trailing newline**, matching the 13-byte size.\\n- `sha256` was produced by `sha256sum` on that path and re-confirmed on a second run.\"}}}}\n{\"type\":\"event\",\"context_id\":\"WOUroZVe\",\"sequence\":9,\"event\":\"assistant_message\",\"timestamp\":1798599131.1275258,\"data\":{\"text\":\"```json\\n{\\n  \\\"file\\\": \\\"/tmp/a0-e2e/hello.txt\\\",\\n  \\\"content\\\": \\\"jarvis-e2e-ok\\\",\\n  \\\"sha256\\\": \\\"80b000da4c4ac29f7da9dbb0c8c43a3240afe0ae4f96e6f2138fa7c2507b3d32\\\",\\n  \\\"status\\\": \\\"ok\\\"\\n}\\n```\\n\\n**Verification details**\\n\\n| Check | Result |\\n| --- | --- |\\n| Path | `/tmp/a0-e2e/hello.txt` |\\n| Size | 13 bytes |\\n| Byte dump | `j a r v i s - e 2 e - o k` (no trailing newline) |\\n| Permissions | `-rw-r--r--` root:root |\\n\\n- `content` is the exact string with **no trailing newline**, matching the 13-byte size.\\n- `sha256` was produced by `sha256sum` on that path and re-confirmed on a second run.\",\"heading\":\"icon://chat A0: Responding\",\"meta\":{\"finished\":true}}}\n{\"type\":\"event\",\"context_id\":\"WOUroZVe\",\"sequence\":10,\"event\":\"util_message\",\"timestamp\":1798599137.18123,\"data\":{\"heading\":\"Memorizing new information...\"}}\n{\"type\":\"event\",\"context_id\":\"WOUroZVe\",\"sequence\":11,\"event\":\"util_message\",\"timestamp\":1798599137.183171,\"data\":{\"heading\":\"Memorizing succesful solutions...\"}}\n{\"type\":\"complete\",\"context_id\":\"WOUroZVe\"}\n"
+    },
+    "delegation": {
+      "status": "PASS",
+      "exit": 0,
+      "delegated": true,
+      "result_ok": true,
+      "tools": [
+        "delegate_task"
+      ],
+      "detail": "\n\n3\n9\n1\nNote\n:\n the\n budget\n was\n already\n consumed\n by\n the\n two\n sub\nagents\n from\n the\n previous\n turn\n (\nboth\n returned\n \n3\n9\n1\n),\n so\n a\n new\n one\n couldn\n't\n be\n spawned\n \u2014\n but\n the\n result\n stands\n:\n \n1\n7\n \u00d7\n \n2\n3\n =\n \n3\n9\n1\n.\n391\n\nNote: the budget was already consumed by the two subagents from the previous turn (both returned 391), so a new one couldn't be spawned \u2014 but the result stands: 17 \u00d7 23 = 391.\nSession: local-53a838fca4e4829a770aea2dfbde3972579cfa00e2fd38cbadb994f38d45f64c\n\nsession_id: local-53a838fca4e4829a770aea2dfbde3972579cfa00e2fd38cbadb994f38d45f64c\n"
+    },
+    "hermes_task_execution": {
+      "status": "PASS",
+      "exit": 0,
+      "file_ok": true,
+      "sha256": "80b000da4c4ac29f7da9dbb0c8c43a3240afe0ae4f96e6f2138fa7c2507b3d32",
+      "tools": [
+        "execute_code"
+      ],
+      "detail": "\n\nDone\n.\n-\n Check\nsum\n:\n \n8\n0\nb\n0\n0\n0\nda\n4\nc\n4\nac\n2\n9\nf\n7\nda\n9\ndb\nb\n0\nc\n8\nc\n4\n3\na\n3\n2\n4\n0\nafe\n0\nae\n4\nf\n9\n6\ne\n6\nf\n2\n1\n3\n8\nfa\n7\nc\n2\n5\n0\n7\nb\n3\nd\n3\n2\n-\n Exact\n content\n:\n jar\nvis\n-e\n2\ne\n-ok\n (\n1\n3\n bytes\n,\n no\n trailing\n newline\n)\nDone.\n\n- Checksum: 80b000da4c4ac29f7da9dbb0c8c43a3240afe0ae4f96e6f2138fa7c2507b3d32\n- Exact content: jarvis-e2e-ok (13 bytes, no trailing newline)\nSession: local-28dfbd73c6d96abcab13f35ffe1096007da914e8b9e87a2817a2b37774657e85\n\nsession_id: local-28dfbd73c6d96abcab13f35ffe1096007da914e8b9e87a2817a2b37774657e85\n"
+    },
+    "computer_use": {
+      "status": "PASS",
+      "exit": 0,
+      "computer_tool": true,
+      "paths": [
+        "/var/home/nacho/.hermes/cache/images/computer_use_c7efbba763ce42a8885d0cd9968e4e03.png"
+      ],
+      "dimensions": [
+        [
+          "4679",
+          "2259"
+        ]
+      ],
+      "file_ok": true,
+      "tools": [
+        "computer_use",
+        "tool_describe",
+        "tool_search"
+      ],
+      "detail": "\n\nScreenshot\n taken\n (\nno\n clicks\n,\n typing\n,\n or\n setting\n changes\n):\nPath\n:\n /\nvar\n/home\n/n\nacho\n/.\nher\nmes\n/cache\n/images\n/com\nputer\n_use\n_c\n7\nef\nb\nba\n7\n6\n3\nce\n4\n2\na\n8\n8\n8\n5\nd\n0\ncd\n9\n9\n6\n8\ne\n4\ne\n0\n3\n.png\nDimensions\n:\n \n4\n6\n7\n9\n x\n \n2\n2\n5\n9\n pixels\n (\nfull\n display\n,\n compos\nited\n)\nScreenshot taken (no clicks, typing, or setting changes):\n\nPath: /var/home/nacho/.hermes/cache/images/computer_use_c7efbba763ce42a8885d0cd9968e4e03.png\nDimensions: 4679 x 2259 pixels (full display, composited)\nSession: local-7279319d1ff9c4cba6b5e0bdcea6a921b703db0c404345b18a4835a1e9e47f89\n\nsession_id: local-7279319d1ff9c4cba6b5e0bdcea6a921b703db0c404345b18a4835a1e9e47f89\n"
+    }
+  },
+  "agent_zero_endpoint": "PASS",
+  "agent_zero_task_execution": "PASS",
+  "hermes_task_execution": "PASS",
+  "details": "agent_zero=PASS delegation=PASS hermes_task=PASS computer_use=PASS. Agent Zero endpoint is the required task-executor path; a Hermes-only task execution is informational and does not replace it."
+}

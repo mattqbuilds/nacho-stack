@@ -1,0 +1,15 @@
+{
+  "overall": "PASS",
+  "timestamp_utc": "2026-12-31T06:13:53Z",
+  "threshold_tokens": 93750,
+  "expected_threshold_tokens": 93750,
+  "context_length": 125000,
+  "key_fact_recall_ok": true,
+  "no_lost_turns_ok": true,
+  "tool_pairing_ok": true,
+  "compression_observed": true,
+  "compression_trigger_reached": true,
+  "first_prompt_tokens": 188038,
+  "session_name": "compression-e2e-1798696753",
+  "details": "first_prompt_tokens=188038 trigger=True compression_log_event=True key_first=True tool_first=True continuation_recall=True"
+}

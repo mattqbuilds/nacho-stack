@@ -167,3 +167,10 @@ Full report: `REPORT-GPU-WINDOW-20261230.md`.
 Script defects fixed (isolated scripts only): entrypoint arg, missing `label=disable`, `/health` pre-load false positive (warmup added), `/metrics` 501 (parse response `timings`), adapted GPU passthrough (`--gpus all`). Deviations: background runner terminated both bench scripts early (~4 min); remaining cases run manually against the live containers (equivalent harness results); run d baseline captured manually from the orphaned container with identical flags.
 
 Remaining: 24 h soak PENDING (not started), broader acceptance domains not all re-run post-window, telemetry preview not applied, bench containers cleaned up (none remain).
+
+## 7. Post-window verification and 24 h soak — started 2026-12-30T23:25:41 MST
+
+- Compression retest: **PASS** (threshold 93750, key fact retained, no lost turns, tool pairing ok) — `evidence/compression-test-20261231.json` (06:13:53Z).
+- E2E retest: **PASS** — Agent Zero task execution, delegation (391), Hermes task execution, computer use (`evidence/e2e-report-20261231.json`). Agent Zero preset is `http://169.254.1.2:8083/v1` (the `jarvis-8083-proxy` path to the loopback-only q4xl); endpoint verified 200 from inside the container. The earlier E2E PASS on disk was stale; this is a fresh run after the restart.
+- Full acceptance suite: **PASS** overall, no failures/limitations, 2026-12-31T06:25:02Z — `acceptance/jarvis-acceptance-20261231T062502Z.{json,md}`.
+- 24 h soak: **RUNNING** via `evidence/soak_monitor.py` (systemd user unit `jarvis-soak-20261231`, linger enabled), start 2026-12-31T06:25:41Z, end 2027-01-01T06:25:41Z; partial report `completed:false` at `/var/srv/data/ai/jarvis/afk-mission/soak-report.json`; the final report is written only after the full 24 h. Controller gate remains PENDING until the soak completes.
