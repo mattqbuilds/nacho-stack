@@ -1,0 +1,332 @@
+{
+  "sel-weather": {
+    "choices": [
+      {
+        "finish_reason": "tool_calls",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "",
+          "reasoning_content": "The user is asking for the weather in Phoenix. I'll call the tool.",
+          "tool_calls": [
+            {
+              "type": "function",
+              "function": {
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Phoenix\"}"
+              },
+              "id": "OffzYmLelYNuhwN2LHKpHEJ7Qkpj3KNT"
+            }
+          ]
+        }
+      }
+    ],
+    "created": 1798658468,
+    "model": "/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+    "system_fingerprint": "b13559-6a72ead81",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 43,
+      "prompt_tokens": 269,
+      "total_tokens": 312,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "id": "chatcmpl-jrcbw5zv0v8TeZjPUCT9TvhsQsbPJret",
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 269,
+      "prompt_ms": 3407.764,
+      "prompt_per_token_ms": 12.668267657992565,
+      "prompt_per_second": 78.93739120432048,
+      "predicted_n": 43,
+      "predicted_ms": 2489.359,
+      "predicted_per_token_ms": 59.27045238095238,
+      "predicted_per_second": 16.871813185643372,
+      "draft_n": 30,
+      "draft_n_accepted": 28
+    },
+    "_wall_s": 6.68
+  },
+  "sel-file": {
+    "choices": [
+      {
+        "finish_reason": "tool_calls",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "",
+          "reasoning_content": "The user is asking me to read /var/log/syslog. I should call the read_file tool.",
+          "tool_calls": [
+            {
+              "type": "function",
+              "function": {
+                "name": "read_file",
+                "arguments": "{\"path\":\"/var/log/syslog\"}"
+              },
+              "id": "5gw8GUJPqy4WXQR3E4AJPm7l4gPhcoWe"
+            }
+          ]
+        }
+      }
+    ],
+    "created": 1798658472,
+    "model": "/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+    "system_fingerprint": "b13559-6a72ead81",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 50,
+      "prompt_tokens": 270,
+      "total_tokens": 320,
+      "prompt_tokens_details": {
+        "cached_tokens": 245
+      }
+    },
+    "id": "chatcmpl-moz3a7vrTkzp7G3ui3twFNYPtH079Dhr",
+    "timings": {
+      "cache_n": 245,
+      "prompt_n": 25,
+      "prompt_ms": 492.464,
+      "prompt_per_token_ms": 19.69856,
+      "prompt_per_second": 50.765132070567596,
+      "predicted_n": 50,
+      "predicted_ms": 2639.435,
+      "predicted_per_token_ms": 53.866020408163266,
+      "predicted_per_second": 18.564579161828195,
+      "draft_n": 38,
+      "draft_n_accepted": 30
+    },
+    "_wall_s": 3.14
+  },
+  "arg-city": {
+    "choices": [
+      {
+        "finish_reason": "tool_calls",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "",
+          "reasoning_content": "I'm calling the get_weather function with Tokyo as the city parameter and Fahrenheit as the unit.",
+          "tool_calls": [
+            {
+              "type": "function",
+              "function": {
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Tokyo\",\"unit\":\"f\"}"
+              },
+              "id": "Khch0JsfLUgOPar4m7Gs8AcargrZ67pm"
+            }
+          ]
+        }
+      }
+    ],
+    "created": 1798658474,
+    "model": "/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+    "system_fingerprint": "b13559-6a72ead81",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 59,
+      "prompt_tokens": 267,
+      "total_tokens": 326,
+      "prompt_tokens_details": {
+        "cached_tokens": 245
+      }
+    },
+    "id": "chatcmpl-KLiK7sg7vznDWmXLrzhg3Gl95URqU6UP",
+    "timings": {
+      "cache_n": 245,
+      "prompt_n": 22,
+      "prompt_ms": 327.321,
+      "prompt_per_token_ms": 14.878227272727274,
+      "prompt_per_second": 67.21230840673222,
+      "predicted_n": 59,
+      "predicted_ms": 1261.615,
+      "predicted_per_token_ms": 21.75198275862069,
+      "predicted_per_second": 45.97282055143605,
+      "draft_n": 48,
+      "draft_n_accepted": 35
+    },
+    "_wall_s": 1.59
+  },
+  "arg-path": {
+    "choices": [
+      {
+        "finish_reason": "tool_calls",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "",
+          "reasoning_content": "The user is asking me to read the file.",
+          "tool_calls": [
+            {
+              "type": "function",
+              "function": {
+                "name": "read_file",
+                "arguments": "{\"path\":\"/home/nacho/notes.md\",\"max_lines\":50}"
+              },
+              "id": "7WZsIKioD4e7eqIlCowvpaZmVfkBmsLS"
+            }
+          ]
+        }
+      }
+    ],
+    "created": 1798658477,
+    "model": "/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+    "system_fingerprint": "b13559-6a72ead81",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 54,
+      "prompt_tokens": 275,
+      "total_tokens": 329,
+      "prompt_tokens_details": {
+        "cached_tokens": 245
+      }
+    },
+    "id": "chatcmpl-L0TVM6s0kBc2gtMiWaew52lrT9rxUPHR",
+    "timings": {
+      "cache_n": 245,
+      "prompt_n": 30,
+      "prompt_ms": 422.012,
+      "prompt_per_token_ms": 14.067066666666667,
+      "prompt_per_second": 71.08802593291186,
+      "predicted_n": 54,
+      "predicted_ms": 948.795,
+      "predicted_per_token_ms": 17.901792452830186,
+      "predicted_per_second": 55.86032810037996,
+      "draft_n": 38,
+      "draft_n_accepted": 34
+    },
+    "_wall_s": 1.37
+  },
+  "arg-numeric": {
+    "choices": [
+      {
+        "finish_reason": "tool_calls",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "",
+          "reasoning_content": "The user is asking me to call read_file on data.csv with max_lines set to 200.",
+          "tool_calls": [
+            {
+              "type": "function",
+              "function": {
+                "name": "read_file",
+                "arguments": "{\"path\":\"data.csv\",\"max_lines\":200}"
+              },
+              "id": "TJOpnI8EoX50Zp28oYnU4m7fFWBEDrzq"
+            }
+          ]
+        }
+      }
+    ],
+    "created": 1798658480,
+    "model": "/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+    "system_fingerprint": "b13559-6a72ead81",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 63,
+      "prompt_tokens": 273,
+      "total_tokens": 336,
+      "prompt_tokens_details": {
+        "cached_tokens": 245
+      }
+    },
+    "id": "chatcmpl-oWxog6wPtJT7LQD8zyGhu3ZPAvYoKmfZ",
+    "timings": {
+      "cache_n": 245,
+      "prompt_n": 28,
+      "prompt_ms": 453.716,
+      "prompt_per_token_ms": 16.20414285714286,
+      "prompt_per_second": 61.71261317652452,
+      "predicted_n": 63,
+      "predicted_ms": 1488.798,
+      "predicted_per_token_ms": 24.012870967741936,
+      "predicted_per_second": 41.64433321377379,
+      "draft_n": 44,
+      "draft_n_accepted": 41
+    },
+    "_wall_s": 1.95
+  },
+  "notool-greeting": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "Hi there! \ud83d\udc4b Hope you're having a great day \u2014 let me know if there's anything I can help with!",
+          "reasoning_content": "The user is just asking for a short, friendly greeting."
+        }
+      }
+    ],
+    "created": 1798658482,
+    "model": "/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+    "system_fingerprint": "b13559-6a72ead81",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 39,
+      "prompt_tokens": 267,
+      "total_tokens": 306,
+      "prompt_tokens_details": {
+        "cached_tokens": 245
+      }
+    },
+    "id": "chatcmpl-yuCQC7Ucp8vkvAw7uxN8SlVLsG3ZjbJd",
+    "timings": {
+      "cache_n": 245,
+      "prompt_n": 22,
+      "prompt_ms": 397.558,
+      "prompt_per_token_ms": 18.070818181818183,
+      "prompt_per_second": 55.33783749792483,
+      "predicted_n": 39,
+      "predicted_ms": 1196.992,
+      "predicted_per_token_ms": 31.49978947368421,
+      "predicted_per_second": 31.74624391808801,
+      "draft_n": 32,
+      "draft_n_accepted": 23
+    },
+    "_wall_s": 1.6
+  },
+  "notool-math": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "42",
+          "reasoning_content": "The user is asking a simple arithmetic question."
+        }
+      }
+    ],
+    "created": 1798658484,
+    "model": "/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+    "system_fingerprint": "b13559-6a72ead81",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 13,
+      "prompt_tokens": 272,
+      "total_tokens": 285,
+      "prompt_tokens_details": {
+        "cached_tokens": 245
+      }
+    },
+    "id": "chatcmpl-vQ8PBvJYQnB8mgBPgSZH0ICdJSvv8pVt",
+    "timings": {
+      "cache_n": 245,
+      "prompt_n": 27,
+      "prompt_ms": 433.565,
+      "prompt_per_token_ms": 16.057962962962964,
+      "prompt_per_second": 62.27439945567563,
+      "predicted_n": 13,
+      "predicted_ms": 283.973,
+      "predicted_per_token_ms": 23.664416666666668,
+      "predicted_per_second": 42.25753856880759,
+      "draft_n": 10,
+      "draft_n_accepted": 8
+    },
+    "_wall_s": 0.72
+  }
+}

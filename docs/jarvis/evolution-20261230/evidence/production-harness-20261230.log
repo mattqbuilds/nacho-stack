@@ -1,0 +1,14 @@
+/var/home/nacho/nacho-stack/docs/jarvis/evolution-20261230/tool_reliability_harness.py:141: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  out = {"ts": datetime.datetime.utcnow().isoformat() + "Z", "model": MODEL,
+/var/home/nacho/nacho-stack/docs/jarvis/evolution-20261230/tool_reliability_harness.py:144: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  stamp = datetime.datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
+model: /models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
+[PASS] sel-weather: get_weather args={"city": "Phoenix"}
+[PASS] sel-file: read_file args={"path": "/var/log/syslog"}
+[PASS] arg-city: get_weather args={"city": "Tokyo", "unit": "f"}
+[PASS] arg-path: read_file args={"path": "/home/nacho/notes.md", "max_lines": 50}
+[PASS] arg-numeric: read_file args={"path": "data.csv", "max_lines": 200}
+[PASS] notool-greeting: no tool call (correct)
+[PASS] notool-math: no tool call (correct)
+
+SUMMARY: {'PASS': 7, 'FAIL': 0, 'ERROR': 0}

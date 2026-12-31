@@ -1,0 +1,5 @@
+Preflight OK: prod stopped, model present, 13G free.
+== case: mtp2 2026-12-30T22:14:17Z
+ABORT: mtp2 not healthy after 900s
+error: invalid argument: /app/llama-server
+mtp-bench-isolated

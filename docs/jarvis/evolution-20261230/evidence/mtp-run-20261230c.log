@@ -1,0 +1,7 @@
+Preflight OK: prod stopped, model present, 13G free.
+== case: mtp2 2026-12-30T22:46:14Z
+   healthy after 395s
+== case: baseline 2026-12-30T22:53:49Z
+   healthy after 0s
+Done 2026-12-30T22:54:52Z. Compare ./evidence/mtp-mtp2-metrics.txt vs ./evidence/mtp-baseline-metrics.txt
+Interpretation: MTP acceptance rate + decode t/s delta vs baseline.

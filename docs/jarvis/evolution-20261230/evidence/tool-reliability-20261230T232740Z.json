@@ -1,0 +1,60 @@
+{
+  "ts": "2026-12-30T23:27:40.696038Z",
+  "model": "/models/Qwen4-35B-A3B-hermes-adapted-Q4_K_XL.gguf",
+  "results": [
+    {
+      "id": "sel-weather",
+      "kind": "selection",
+      "status": "PASS",
+      "detail": "get_weather args={\"city\": \"Phoenix\"}",
+      "wall_s": 4.61
+    },
+    {
+      "id": "sel-file",
+      "kind": "selection",
+      "status": "PASS",
+      "detail": "read_file args={\"path\": \"/var/log/syslog\"}",
+      "wall_s": 1.85
+    },
+    {
+      "id": "arg-city",
+      "kind": "arguments",
+      "status": "PASS",
+      "detail": "get_weather args={\"city\": \"Tokyo\", \"unit\": \"f\"}",
+      "wall_s": 2.19
+    },
+    {
+      "id": "arg-path",
+      "kind": "arguments",
+      "status": "PASS",
+      "detail": "read_file args={\"path\": \"/home/nacho/notes.md\", \"max_lines\": 50}",
+      "wall_s": 2.05
+    },
+    {
+      "id": "arg-numeric",
+      "kind": "arguments",
+      "status": "PASS",
+      "detail": "read_file args={\"path\": \"data.csv\", \"max_lines\": 200}",
+      "wall_s": 2.24
+    },
+    {
+      "id": "notool-greeting",
+      "kind": "no-tool",
+      "status": "PASS",
+      "detail": "no tool call (correct)",
+      "wall_s": 1.41
+    },
+    {
+      "id": "notool-math",
+      "kind": "no-tool",
+      "status": "PASS",
+      "detail": "no tool call (correct)",
+      "wall_s": 1.14
+    }
+  ],
+  "summary": {
+    "PASS": 7,
+    "FAIL": 0,
+    "ERROR": 0
+  }
+}

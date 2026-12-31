@@ -1,0 +1,5 @@
+case=baseline
+warmup_ready_s=manual
+"prompt_per_second":33.57336047851439
+"predicted_per_second":5.75335294692717
+"predicted_ms":44321.981

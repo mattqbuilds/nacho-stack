@@ -1,0 +1,31 @@
+Preflight OK: prod stopped, model present, 13G free.
+== case: mtp2 2026-12-30T22:29:53Z
+ABORT: mtp2 not healthy after 900s
+warn: LLAMA_ARG_HOST environment variable is set, but will be overwritten by command line argument --host
+warn: LLAMA_ARG_PORT environment variable is set, but will be overwritten by command line argument --port
+warning: no usable GPU found, --gpu-layers option will be ignored
+warning: one possible reason is that llama.cpp was compiled without GPU support
+warning: consult docs/build.md for compilation instructions
+warning: llama.cpp was compiled without support for GPU offload. Setting the split mode has no effect.
+0.00.025.432 I srv  llama_server: initializing ...
+0.00.025.443 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.025.566 I srv  init_listene: The UI is disabled
+0.00.025.569 I srv  init_listene: Use --ui/--no-ui (or deprecated --webui/--no-webui) to enable/disable
+0.00.025.722 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.027.448 I srv    load_model: loading model '/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf'
+0.00.027.557 E gguf_init_from_file: failed to open GGUF file '/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf' (Permission denied)
+0.00.027.648 E llama_model_load: error loading model: llama_model_loader: failed to load model from /models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
+0.00.027.655 E llama_model_load_from_file_impl: failed to load model
+0.00.027.686 W operator(): failed to measure the memory use: failed to load model
+0.00.027.747 E gguf_init_from_file: failed to open GGUF file '/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf' (Permission denied)
+0.00.027.759 E llama_model_load: error loading model: llama_model_loader: failed to load model from /models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
+0.00.027.760 E llama_model_load_from_file_impl: failed to load model
+0.00.027.767 E common_fit_params: encountered an error while trying to fit params to free device memory: failed to load model
+0.00.027.781 E gguf_init_from_file: failed to open GGUF file '/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf' (Permission denied)
+0.00.027.791 E llama_model_load: error loading model: llama_model_loader: failed to load model from /models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
+0.00.027.791 E llama_model_load_from_file_impl: failed to load model
+0.00.027.793 E cmn  common_init_: failed to load model '/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf'
+0.00.027.795 E srv    load_model: failed to load model, '/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf'
+0.00.027.804 I srv    operator(): operator(): cleaning up before exit...
+0.00.028.079 E srv  server_run_i: exiting due to model loading error
+mtp-bench-isolated

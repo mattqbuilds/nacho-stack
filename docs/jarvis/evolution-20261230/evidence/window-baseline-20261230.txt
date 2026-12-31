@@ -1,0 +1,9 @@
+timestamp_utc=2026-12-30T22:13:42Z
+== health
+health_http=200
+== models
+{"models":[{"name":"/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf","model":"/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf","modified_at":"","size":"","digest":"","type":"model","description":"","tags":[""],"capabilities":["completion"],"parameters":"","details":{"parent_model":"","format":"gguf","family":"","families":[""],"parameter_size":"","quantization_level":""}}],"object":"list
+== completion
+{"choices":[{"finish_reason":"length","index":0,"message":{"role":"assistant","content":"","reasoning_content":"The user is asking me to say \"ACCEPTANCE-OK\". This is a"}}],"created":1798668824,"model":"/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf","system_fingerprint":"b13559-6a72ead81","object":"chat.completion","usage":{"completion_tokens":16,"prompt_tokens":27,"total_tokens":43,"prompt_tokens_details":{"cached_tokens":0}},"id":"chatcmpl-p8MVGVB4Z21wiUgCqZ3GGA7SpZCXcGcR","timings":{"cache_n":0,"prompt_n":27,"prompt_ms":1191.028,"prompt_per_token_ms":44.11214814814815,"prompt_per_se== gpu
+0, 7193 MiB, 670 MiB
+1, 9078 MiB, 2853 MiB
