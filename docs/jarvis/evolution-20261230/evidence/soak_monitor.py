@@ -286,7 +286,9 @@ def main():
         idx += 1
         rec = {"ts": utcnow(), "kind": "request"}
         try:
-            r = request_one(args.slot_url, mid, prompt, max_tokens)
+            # timeout=300 to match warm-up: measured 96s queue wait under
+            # single-slot contention; gate requires timeouts == 0.
+            r = request_one(args.slot_url, mid, prompt, max_tokens, timeout=300)
             rec.update(r)
             STATE["requests"] += 1
             if r.get("ok"):
