@@ -1,0 +1,101 @@
+{
+  "timestamp": "2026-12-28T22:08:49Z",
+  "overall": "INCOMPLETE",
+  "checks": [
+    {
+      "name": "profiles",
+      "status": "PASS",
+      "detail": "required profiles present; extra=['delegtest']",
+      "evidence": [
+        "hermes profile list"
+      ],
+      "required": true
+    },
+    {
+      "name": "skills",
+      "status": "PASS",
+      "detail": "four required skill packs present",
+      "evidence": [
+        "/var/home/nacho/.hermes/skills/linux-systems-engineering/SKILL.md",
+        "/var/home/nacho/.hermes/skills/jarvis-task-execution/SKILL.md",
+        "/var/home/nacho/.hermes/skills/knowledge-management/SKILL.md",
+        "/var/home/nacho/.hermes/skills/computer-operator/SKILL.md"
+      ],
+      "required": true
+    },
+    {
+      "name": "delegation_mode",
+      "status": "PASS",
+      "detail": "current delegation mode is Default (fail-closed); profile_routes is proposed/not applied",
+      "evidence": [
+        "hermes delegation config --show"
+      ],
+      "required": false
+    },
+    {
+      "name": "agent_zero",
+      "status": "PASS",
+      "detail": "container=present; http=200",
+      "evidence": [
+        "podman ps",
+        "curl http://127.0.0.1:5080/"
+      ],
+      "required": true
+    },
+    {
+      "name": "computer_use",
+      "status": "PASS",
+      "detail": "historical controlled Kate test evidence present; computer use/code exec were revoked after the test",
+      "evidence": [
+        "/var/home/nacho/nacho-stack/docs/jarvis/phase2/evidence/C-computer-use.txt"
+      ],
+      "required": false
+    },
+    {
+      "name": "memory",
+      "status": "PASS",
+      "detail": "rc=0; retrieved=True",
+      "evidence": [
+        "alpha-7f3"
+      ],
+      "required": true
+    },
+    {
+      "name": "multistep",
+      "status": "PASS",
+      "detail": "historical Agent Zero file+browser evidence; host notes artifact verified",
+      "evidence": [
+        "/var/home/nacho/nacho-stack/docs/jarvis/phase2/evidence/E-multistep.txt",
+        "/var/srv/archive/ai/a0/usr/workdir/phase2-multistep/notes.txt"
+      ],
+      "required": false
+    },
+    {
+      "name": "security",
+      "status": "PASS",
+      "detail": "no_8080=True; expected_listeners=True; firewalld=running",
+      "evidence": [
+        "ss -ltn",
+        "firewall-cmd --state"
+      ],
+      "required": true
+    },
+    {
+      "name": "context_ladder",
+      "status": "FAIL",
+      "detail": "missing clean PASS: [16384]",
+      "evidence": [
+        16384,
+        32768,
+        65536,
+        98304,
+        131072
+      ],
+      "required": true
+    }
+  ],
+  "failures": [
+    "context_ladder"
+  ],
+  "limitations": []
+}

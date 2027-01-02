@@ -1,0 +1,42 @@
+{
+  "start_utc": "2027-01-02T14:41:18Z",
+  "end_utc": "2027-01-02T14:44:47Z",
+  "hours": 0.06,
+  "completed": false,
+  "overall": "FAIL",
+  "status": "COMPLETE",
+  "requests": {
+    "total": 8,
+    "success": 7,
+    "failed": 1,
+    "timeouts": 0,
+    "truncated": 2
+  },
+  "success_rate": 0.875,
+  "latency_ms": {
+    "p50": 21122.0,
+    "p95": 26378.0,
+    "max": 26378.0
+  },
+  "throughput": {
+    "completion_tps_median": 37.53,
+    "completion_tps_min": 30.22,
+    "prompt_tps_median": 52.31
+  },
+  "vram_mib": {
+    "start": null,
+    "peak": null,
+    "end": null,
+    "growth": null
+  },
+  "ram_available_mib_end": 16757,
+  "errors": [
+    {
+      "ts": "2027-01-02T14:44:10Z",
+      "error": "bad response finish=length len=0"
+    }
+  ],
+  "slot_health": "healthy",
+  "compression_events": [],
+  "notes": "24h soak completed."
+}

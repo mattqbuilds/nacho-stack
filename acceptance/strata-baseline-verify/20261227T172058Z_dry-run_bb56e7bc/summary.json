@@ -1,0 +1,190 @@
+{
+  "mode": "dry-run",
+  "generated_at": "2026-12-27T17:20:58.991534+00:00",
+  "url": "http://127.0.0.1:8082/v1",
+  "evidence": {
+    "captured_at": "2026-12-27T17:20:58.984564+00:00",
+    "note": "dry-run: no requests sent; parsed existing engine log only",
+    "log_sizes": {
+      "engine": 437412,
+      "server": 1774190
+    }
+  },
+  "sizes": {
+    "2048": {
+      "requested": "audit campaign",
+      "correlated": 2,
+      "prefill_tok_s": {
+        "n": 2,
+        "mean": 1847.3,
+        "min": 1801.2,
+        "max": 1893.4,
+        "stdev": 65.2
+      },
+      "decode_tok_s": {
+        "n": 2,
+        "mean": 88.8,
+        "min": 86.9,
+        "max": 90.8,
+        "stdev": 2.8
+      },
+      "lines": [
+        3302,
+        3307
+      ],
+      "extra_candidate_lines": [
+        623,
+        1242,
+        3255,
+        3260
+      ],
+      "audit_check": {
+        "prefill_range": [
+          1801.0,
+          1893.0
+        ],
+        "decode_range": [
+          86.9,
+          90.8
+        ],
+        "prefill_in_range": true,
+        "decode_in_range": true,
+        "source_lines": [
+          3302,
+          3307
+        ]
+      }
+    },
+    "8192": {
+      "requested": "audit campaign",
+      "correlated": 2,
+      "prefill_tok_s": {
+        "n": 2,
+        "mean": 2412.1,
+        "min": 2405.6,
+        "max": 2418.6,
+        "stdev": 9.2
+      },
+      "decode_tok_s": {
+        "n": 2,
+        "mean": 82.2,
+        "min": 79.1,
+        "max": 85.4,
+        "stdev": 4.5
+      },
+      "lines": [
+        3312,
+        3317
+      ],
+      "extra_candidate_lines": [
+        3266,
+        3271,
+        3288,
+        3293,
+        3334,
+        3339
+      ],
+      "audit_check": {
+        "prefill_range": [
+          2406.0,
+          2419.0
+        ],
+        "decode_range": [
+          79.1,
+          85.4
+        ],
+        "prefill_in_range": true,
+        "decode_in_range": true,
+        "source_lines": [
+          3312,
+          3317
+        ]
+      }
+    },
+    "16384": {
+      "requested": "audit campaign",
+      "correlated": 1,
+      "prefill_tok_s": {
+        "n": 1,
+        "mean": 2471.8,
+        "min": 2471.8,
+        "max": 2471.8,
+        "stdev": 0.0
+      },
+      "decode_tok_s": {
+        "n": 1,
+        "mean": 77.1,
+        "min": 77.1,
+        "max": 77.1,
+        "stdev": 0.0
+      },
+      "lines": [
+        3322
+      ],
+      "extra_candidate_lines": [
+        638,
+        643,
+        649,
+        654,
+        713,
+        1604,
+        3276
+      ],
+      "audit_check": {
+        "prefill_range": [
+          2472.0,
+          2472.0
+        ],
+        "decode_range": [
+          77.1,
+          77.1
+        ],
+        "prefill_in_range": true,
+        "decode_in_range": true,
+        "source_lines": [
+          3322
+        ]
+      }
+    },
+    "32768": {
+      "requested": "audit campaign",
+      "correlated": 1,
+      "prefill_tok_s": {
+        "n": 1,
+        "mean": 2447.2,
+        "min": 2447.2,
+        "max": 2447.2,
+        "stdev": 0.0
+      },
+      "decode_tok_s": {
+        "n": 1,
+        "mean": 76.7,
+        "min": 76.7,
+        "max": 76.7,
+        "stdev": 0.0
+      },
+      "lines": [
+        3328
+      ],
+      "extra_candidate_lines": [
+        261,
+        3282
+      ],
+      "audit_check": {
+        "prefill_range": [
+          2447.0,
+          2447.0
+        ],
+        "decode_range": [
+          76.7,
+          76.7
+        ],
+        "prefill_in_range": true,
+        "decode_in_range": true,
+        "source_lines": [
+          3328
+        ]
+      }
+    }
+  }
+}
